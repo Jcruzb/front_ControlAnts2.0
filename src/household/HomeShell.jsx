@@ -10,12 +10,14 @@ const sections = [
   "Inventario",
   "Dinero",
   "Ocio",
+  "Guardados",
   "Nilo y Telegram",
 ];
 const titles = { Inicio: "Hoy en casa", Tareas: "Tareas y avisos" };
 const captions = {
   Compra: "Lista compartida",
   Tareas: "Reparto del hogar",
+  Guardados: "Colecciones del hogar",
   Inventario: "Existencias del hogar",
   Ocio: "Para otro momento",
   "Nilo y Telegram": "Asistente del hogar",
@@ -150,7 +152,9 @@ export default function HomeShell({ section, open, user, busy, children }) {
         {["Inicio", "Compra", "Tareas", "Dinero"].map(nav)}
         <button
           className={
-            ["Inventario", "Ocio", "Nilo y Telegram"].includes(section)
+            ["Inventario", "Ocio", "Guardados", "Nilo y Telegram"].includes(
+              section,
+            )
               ? "on"
               : ""
           }
@@ -187,6 +191,13 @@ export default function HomeShell({ section, open, user, busy, children }) {
               {label}
             </button>
           ))}
+          <Link
+            className="ghost"
+            to="/household?section=guardados&action=guardar"
+            onClick={() => add.current.close()}
+          >
+            Guardar enlace o libro
+          </Link>
           <Link
             className="ghost"
             to="/household?section=dinero&action=gasto"

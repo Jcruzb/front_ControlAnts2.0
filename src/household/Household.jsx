@@ -6,6 +6,7 @@ import api, {
 } from "../services/api";
 import { getFamilyMembers } from "../services/familyMembers";
 import { list } from "./service";
+import Saved from "./Saved";
 import Pantry from "./Pantry";
 import Tasks from "./Tasks";
 import Watchlist from "./Watchlist";
@@ -22,6 +23,7 @@ const sections = {
   compra: "Compra",
   inventario: "Inventario",
   tareas: "Tareas",
+  guardados: "Guardados",
   ocio: "Ocio",
   nilo: "Nilo y Telegram",
   dinero: "Dinero",
@@ -93,6 +95,14 @@ function Workspace({ scope, user }) {
           getFamilyMembers(),
         ]);
         result = { products, tasks, members };
+        break;
+      }
+      case "Guardados": {
+        const [items, device] = await Promise.all([
+          list("saved"),
+          list("reader-devices"),
+        ]);
+        result = { items, connected: device.connected };
         break;
       }
       case "Ocio":
@@ -211,6 +221,9 @@ function Workspace({ scope, user }) {
               user={user}
               run={run}
             />
+          )}
+          {section === "Guardados" && (
+            <Saved items={data.items} connected={data.connected} run={run} />
           )}
           {section === "Ocio" && (
             <Watchlist entries={data.watchlist} run={run} />

@@ -44,6 +44,7 @@ function PrivateRoute({ children }) {
 }
 
 function PublicOnlyRoute({ children }) {
+  const location = useLocation()
   const { authenticated, initialized } = useAuth()
 
   if (!initialized) {
@@ -51,7 +52,8 @@ function PublicOnlyRoute({ children }) {
   }
 
   if (authenticated) {
-    return <Navigate to="/" replace />
+    const from = location.state?.from
+    return <Navigate to={from ? {pathname:from.pathname, search:from.search, hash:from.hash} : "/"} replace />
   }
 
   return <AppLayout showNavbar={false}>{children}</AppLayout>

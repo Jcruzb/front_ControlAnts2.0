@@ -4,6 +4,7 @@ const paths = {
   Tareas: "M9 5H5v16h14V5h-4 M9 3h6v4H9z M8 13l2 2 5-5",
   Inventario: "M3 8l9-5 9 5-9 5z M3 8v9l9 5 9-5V8 M12 13v9",
   Dinero: "M3 6h18v13H3z M3 10h18 M15 15h3",
+  Guardados: "M6 3h12v18l-6-4-6 4z",
   Ocio: "M3 8h18v12H3z M3 8l-1-4 17-3 1 4z M7 3l3 4 M13 2l3 4",
   Más: "M5 12h1 M11.5 12h1 M18 12h1",
   brand: "M4 20V9l8-6 8 6v11 M8 20v-7l4-3 4 3v7 M4 20h16",

@@ -1,0 +1,143 @@
+.household .saved-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
+  gap: 16px;
+}
+.household .saved-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--white);
+  overflow: hidden;
+  text-align: left;
+  padding: 0;
+  align-self: start;
+}
+.household .saved-cover {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 18px 22px;
+  min-height: 110px;
+  border-radius: 12px;
+  background: #d7e6c6;
+  color: #293d2d;
+}
+.household .saved-cover.party {
+  background: repeating-linear-gradient(
+    45deg,
+    #edd7d0 0 15px,
+    #f9e3da 15px 32px
+  );
+  color: #622f37;
+}
+.household .saved-cover.book {
+  background: repeating-linear-gradient(90deg, #d9d4e9 0 9px, #e6e2ee 9px 23px);
+  color: #484258;
+}
+.household .saved-cover.joy {
+  background:
+    radial-gradient(circle at 85% 45%, #fff0bf 0 44px, transparent 45px),
+    #f1deb2;
+  color: #584323;
+}
+.household .saved-cover b {
+  font:
+    56px/1 Georgia,
+    serif;
+}
+.household .saved-cover span {
+  font-size: 13px;
+  font-weight: 650;
+}
+.household .saved-card .saved-cover {
+  border-radius: 0;
+}
+.household .saved-caption {
+  padding: 16px;
+}
+.household .saved-caption h2 {
+  font-size: 25px;
+  overflow-wrap: anywhere;
+}
+.household .saved-caption p {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.household .saved-toolbar,
+.household .saved-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+.household .saved-toolbar input {
+  flex: 1;
+  min-width: 0;
+}
+.household .saved-reader,
+.household .saved-editor {
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  border-radius: 14px;
+  margin: 18px 0;
+}
+.household .saved-reader summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.household .saved-reader a {
+  overflow-wrap: anywhere;
+}
+.household .saved-reader p {
+  margin: 12px 0;
+}
+.household .saved-editor label {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+}
+.household .saved-editor textarea {
+  min-height: 70px;
+  padding: 8px;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.household .saved-note {
+  white-space: pre-line;
+}
+.household .saved-filter input {
+  width: 20px;
+}
+.household .saved-embed {
+  width: min(100%, 580px);
+  height: 540px;
+  margin: 16px auto;
+  display: block;
+}
+.household .saved-card small {
+  color: var(--muted);
+}
+.household .saved-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.household .saved-cover img:not([hidden]) ~ span {
+  position: relative;
+  background: #173830;
+  color: #fff;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+.household .saved-cover img:not([hidden]) ~ b {
+  visibility: hidden;
+}
