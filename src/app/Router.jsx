@@ -15,6 +15,7 @@ import Register from '../pages/Register'
 import { useAuth } from '../hooks/useAuth'
 
 const CopilotPage = lazy(() => import('../copilot/pages/CopilotPage'))
+const Household = lazy(() => import("../household/Household"))
 const NiloLab = lazy(() => import('../pages/NiloLab'))
 
 function AuthLoadingScreen() {
@@ -67,6 +68,7 @@ function Router() {
         <Route path="/expenses" element={<PrivateRoute><ExpensesList /></PrivateRoute>} />
         <Route path="/incomes" element={<PrivateRoute><IncomesList /></PrivateRoute>} />
         <Route path="/expenses/new" element={<PrivateRoute><AddExpense /></PrivateRoute>} />
+        <Route path="/household" element={<PrivateRoute><Suspense fallback={<p>Cargando hogar…</p>}><Household /></Suspense></PrivateRoute>} />
         <Route path="/financing" element={<PrivateRoute><Financing /></PrivateRoute>} />
         <Route path="/recurring" element={<PrivateRoute><RecurringPayments /></PrivateRoute>} />
         <Route path="/categories" element={<PrivateRoute><Categories /></PrivateRoute>} />
