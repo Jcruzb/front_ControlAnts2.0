@@ -13,7 +13,7 @@ function localDate() {
     .slice(0, 10);
 }
 
-export default function Checkout({ products, scope, run }) {
+export default function Checkout({ products, scope, run, members = [], user }) {
   const storageKey = "controlants.checkout." + scope;
   const [pending, setPending] = useState(() => {
     try {
@@ -101,8 +101,17 @@ export default function Checkout({ products, scope, run }) {
         amount: data.amount,
         date,
         description: data.description,
+        ...(data.payer ? { payer: Number(data.payer) } : {}),
       };
-      label = "Crear gasto de " + data.amount + " € · " + data.description;
+      label =
+        "Crear gasto de " +
+        data.amount +
+        " € · " +
+        data.description +
+        (data.payer
+          ? " · Pagó " +
+            members.find((m) => m.id === Number(data.payer))?.display_name
+          : "");
     }
     const draft = {
       body,
@@ -135,22 +144,43 @@ export default function Checkout({ products, scope, run }) {
   if (!wanted.length) return null;
   return (
     <article>
-      <h2>Registrar compra</h2>
+      <h2>En el supermercado</h2>
+      <p>
+        Marca los productos que llevas y ajusta las unidades antes de revisar el
+        ticket.
+      </p>
       <form onSubmit={review}>
         {wanted.map((p) => (
-          <label key={p.id}>
-            {p.name} · {p.unit} compradas
-            <input
-              type="number"
-              min="0"
-              max="1000000"
-              value={quantities[p.id] ?? ""}
-              placeholder="0"
-              onChange={(e) =>
-                setQuantities({ ...quantities, [p.id]: e.target.value })
-              }
-            />
-          </label>
+          <div className="cart-line" key={p.id}>
+            <label className="cart-pick">
+              <input
+                type="checkbox"
+                checked={Number(quantities[p.id]) > 0}
+                onChange={(e) =>
+                  setQuantities({
+                    ...quantities,
+                    [p.id]: e.target.checked ? p.wanted : 0,
+                  })
+                }
+              />
+              {p.name} · {p.wanted} en la lista
+            </label>
+            <label>
+              <span className="sr-only">
+                {p.name} · {p.unit} compradas
+              </span>
+              <input
+                type="number"
+                min="0"
+                max="1000000"
+                value={quantities[p.id] ?? ""}
+                placeholder="0"
+                onChange={(e) =>
+                  setQuantities({ ...quantities, [p.id]: e.target.value })
+                }
+              />
+            </label>
+          </div>
         ))}
         <div className="home-form">
           <label>
@@ -216,6 +246,18 @@ export default function Checkout({ products, scope, run }) {
                   required
                 />
               </label>
+              {members.length > 0 && (
+                <label>
+                  Quién pagó
+                  <select name="payer" defaultValue={user?.id}>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.display_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
                 Concepto
                 <input

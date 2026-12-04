@@ -14,8 +14,11 @@ const locationOptions = Object.entries(locations).map(([v, name]) => (
 
 export default function Pantry({ products, shopping = false, run }) {
   const [editing, setEditing] = useState(null);
+  const [zone, setZone] = useState("");
   const field = shopping ? "wanted" : "stock";
-  const displayed = shopping ? products.filter((p) => p.wanted > 0) : products;
+  const displayed = shopping
+    ? products.filter((p) => p.wanted > 0)
+    : products.filter((p) => !zone || zone === p.location);
   async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -78,8 +81,28 @@ export default function Pantry({ products, shopping = false, run }) {
         </label>
         <button>Añadir {shopping ? "a la lista" : "al inventario"}</button>
       </form>
+      {!shopping && (
+        <div className="filters">
+          {[["", "Todo"], ...Object.entries(locations)].map(
+            ([value, label]) => (
+              <button
+                key={value}
+                className={"chip " + (value === zone ? "on" : "")}
+                aria-pressed={value === zone}
+                onClick={() => setZone(value)}
+              >
+                {label}
+              </button>
+            ),
+          )}
+        </div>
+      )}
       {!displayed.length && (
-        <p>{shopping ? "La lista está vacía." : "Aún no hay productos."}</p>
+        <p>
+          {shopping
+            ? "La lista está vacía."
+            : "No hay productos en esta vista."}
+        </p>
       )}
       <ul>
         {displayed.map((p) => (

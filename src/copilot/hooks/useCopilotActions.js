@@ -19,7 +19,7 @@ export default function useCopilotActions({ onResponse, onError }) {
         onError?.("La ruta solicitada no está permitida.");
         return;
       }
-      navigate(action.target);
+      navigate(action.target === "/" ? "/budget" : action.target);
       return;
     }
 

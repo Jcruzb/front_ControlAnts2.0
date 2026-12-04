@@ -5,7 +5,7 @@ import { useBudgetMonth } from "../hooks/useBudgetMonth";
 import AddCategoryModal from "./AddCategoryModal";
 
 const NAV_ITEMS = [
-  { label: "Presupuesto", path: "/" },
+  { label: "Presupuesto", path: "/budget" },
   { label: "Hogar", path: "/household" },
   { label: "Gastos fijos", path: "/recurring" },
   { label: "Financiaciones", path: "/financing" },

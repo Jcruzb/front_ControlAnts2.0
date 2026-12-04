@@ -40,7 +40,7 @@ function PrivateRoute({ children }) {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
 
-  return <AppLayout>{children}</AppLayout>
+  return location.pathname === "/household" ? children : <AppLayout>{children}</AppLayout>
 }
 
 function PublicOnlyRoute({ children }) {
@@ -63,7 +63,8 @@ function Router() {
       <Routes>
         <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
         <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
-        <Route path="/" element={<PrivateRoute><Budget /></PrivateRoute>} />
+        <Route path="/" element={<Navigate to="/household" replace />} />
+        <Route path="/budget" element={<PrivateRoute><Budget /></PrivateRoute>} />
         <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
         <Route path="/expenses" element={<PrivateRoute><ExpensesList /></PrivateRoute>} />
         <Route path="/incomes" element={<PrivateRoute><IncomesList /></PrivateRoute>} />

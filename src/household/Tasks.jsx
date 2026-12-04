@@ -154,7 +154,10 @@ export default function Tasks({ tasks, members, products, user, run }) {
             <div>
               <strong>{t.title}</strong>
               <small>
-                {states[t.state]} ·{" "}
+                {t.accepted_at && t.state === "open"
+                  ? "Aceptada"
+                  : states[t.state]}{" "}
+                ·{" "}
                 {members.find((m) => m.id === t.assignee)?.display_name ||
                   "Sin asignar"}
                 {t.frozen_product &&

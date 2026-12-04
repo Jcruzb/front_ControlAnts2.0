@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
-import { getApiErrorMessage } from "../services/api";
+import api, {
+  getApiErrorMessage,
+  unwrapCollectionResponse,
+} from "../services/api";
 import { getFamilyMembers } from "../services/familyMembers";
 import { list } from "./service";
 import Pantry from "./Pantry";
@@ -8,9 +11,21 @@ import Tasks from "./Tasks";
 import Watchlist from "./Watchlist";
 import HouseholdAssistant from "./HouseholdAssistant";
 import Checkout from "./Checkout";
-import "./household.css";
+import { getCategories } from "../services/categories";
+import HomeExpense from "./HomeExpense";
+import HomeShell from "./HomeShell";
+import HomeOverview, { MoneyOverview } from "./HomeOverview";
+import { useSearchParams } from "react-router-dom";
 
-const sections = ["Compra", "Inventario", "Tareas", "Ocio", "Nilo y Telegram"];
+const sections = {
+  inicio: "Inicio",
+  compra: "Compra",
+  inventario: "Inventario",
+  tareas: "Tareas",
+  ocio: "Ocio",
+  nilo: "Nilo y Telegram",
+  dinero: "Dinero",
+};
 
 export default function Household() {
   const { family, user } = useAuth();
@@ -19,11 +34,15 @@ export default function Household() {
 }
 
 function Workspace({ scope, user }) {
-  const [section, setSection] = useState(() =>
-    new URLSearchParams(window.location.search).get("section") === "nilo"
-      ? "Nilo y Telegram"
-      : "Compra",
-  );
+  const [params, setParams] = useSearchParams();
+  const section = sections[params.get("section")] || "Inicio";
+  function open(name) {
+    setError("");
+    setNotice("");
+    setParams({
+      section: Object.keys(sections).find((key) => sections[key] === name),
+    });
+  }
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,6 +54,38 @@ function Workspace({ scope, user }) {
     const version = ++latest.current;
     let result;
     switch (section) {
+      case "Inicio":
+      case "Dinero": {
+        const date = new Date();
+        const expenses = api
+          .get("/expenses/", {
+            params: { year: date.getFullYear(), month: date.getMonth() + 1 },
+          })
+          .then(unwrapCollectionResponse);
+        if (section === "Dinero") {
+          const [rows, categories, members] = await Promise.all([
+            expenses,
+            getCategories(),
+            getFamilyMembers(),
+          ]);
+          result = { expenses: rows, categories, members };
+          break;
+        }
+        const [products, tasks, members, rows] = await Promise.all([
+          list("products"),
+          list("tasks"),
+          getFamilyMembers(),
+          expenses,
+        ]);
+        result = { products, tasks, members, expenses: rows };
+        break;
+      }
+      case "Compra":
+        result = {
+          products: await list("products"),
+          members: await getFamilyMembers(),
+        };
+        break;
       case "Tareas": {
         const [products, tasks, members] = await Promise.all([
           list("products"),
@@ -97,24 +148,7 @@ function Workspace({ scope, user }) {
   }
 
   return (
-    <section className="household">
-      <h1>Hogar</h1>
-      <nav aria-label="Secciones del hogar">
-        {sections.map((s) => (
-          <button
-            key={s}
-            disabled={busy}
-            aria-pressed={section === s}
-            onClick={() => {
-              setSection(s);
-              setError("");
-              setNotice("");
-            }}
-          >
-            {s}
-          </button>
-        ))}
-      </nav>
+    <HomeShell section={section} open={open} user={user} busy={busy}>
       {error && (
         <div role="alert">
           {error}{" "}
@@ -132,11 +166,38 @@ function Workspace({ scope, user }) {
       {notice && <p role="status">{notice}</p>}
       {data?.section !== section && !error && <p>Cargando hogar…</p>}
       {data?.section === section && (
-        <fieldset disabled={busy} className="home-content">
+        <fieldset
+          disabled={busy}
+          className={
+            "home-content section-" + (params.get("section") || "inicio")
+          }
+        >
+          {section === "Inicio" && <HomeOverview data={data} open={open} />}
+          {section === "Dinero" && params.get("action") === "gasto" && (
+            <HomeExpense
+              categories={data.categories}
+              members={data.members}
+              user={user}
+              run={run}
+              close={() => open("Dinero")}
+            />
+          )}
+          {section === "Dinero" && (
+            <MoneyOverview
+              expenses={data.expenses}
+              categories={data.categories}
+            />
+          )}
           {section === "Compra" && (
             <>
               <Pantry key="buy" shopping products={data.products} run={run} />
-              <Checkout products={data.products} run={run} scope={scope} />
+              <Checkout
+                products={data.products}
+                members={data.members}
+                user={user}
+                run={run}
+                scope={scope}
+              />
             </>
           )}
           {section === "Inventario" && (
@@ -159,6 +220,6 @@ function Workspace({ scope, user }) {
           )}
         </fieldset>
       )}
-    </section>
+    </HomeShell>
   );
 }

@@ -16,7 +16,7 @@ export default function Login() {
   const [error, setError] = useState(null);
 
   const redirectTo = useMemo(
-    () => location.state?.from?.pathname || "/",
+    () => location.state?.from ? location.state.from.pathname + (location.state.from.search || "") : "/",
     [location.state]
   );
 
