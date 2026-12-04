@@ -252,6 +252,7 @@ function CopilotConversation() {
         <ConversationInput onSubmit={handleMessage} disabled={busy || permissionDenied} error={interactionError} />
       </div>
 
+      <a href="/household?section=nilo" className="text-sm font-semibold text-blue-300">Abrir Nilo en casa</a>
       <MovementRegistration year={year} month={month} onRecorded={loadSummary} />
 
       {!loading && !error && categorized.detailBlocks.length ? (
