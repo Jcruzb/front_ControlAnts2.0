@@ -135,6 +135,8 @@ Carga solo la skill que aplique a la tarea:
 - Añadir rápido (`QuickAdd.jsx`) envía texto libre a `POST /api/household/command/` («Apunta …», «Tarea …»). Cambios en ese vocabulario son transversales con el backend (`household/commands.py`).
 - Enlace directo a un gasto: `/expenses?gasto=ID&mes=AAAA-MM` coloca Gastos en ese mes y abre su detalle (lo usa «Últimos gastos» de Dinero vía `expenseDetailUrl`). Las filas pulsables de Hogar usan `<Link className="row tap">` con chevron.
 - Ticket de compra: «Escanear ticket» en Compra (`ShoppingList.jsx`) sube la foto o el PDF a `POST /api/household/receipts/` (la foto se reduce antes en `receipts.js`), y `ReceiptSheet.jsx` revisa la propuesta y confirma en `…/receipts/<id>/confirm/`. La lógica pura está en `receiptHelpers.js`. Los tickets leídos y sin guardar (también los enviados por Telegram) aparecen como «Ticket sin guardar». El contrato es transversal con `household/receipts.py` del backend.
+- Precios: cada producto trae `prices` (`stores` con el último precio por tienda, del más barato al más caro, y `change`, el % de cambio apreciable). Píntalos con `priceText` y `priceChange` de `receiptHelpers.js`; no añadas pantallas para esto.
+- Categoría propuesta: `suggestCategory(description)` (`src/services/categorySuggestion.js`) devuelve la categoría del último gasto con esa descripción. Úsala al salir del campo de descripción y nunca pises una categoría ya elegida.
 - Comprobación visual sin instalar dependencias: ver `docs/PREVIEW_HOGAR.md`.
 
 ## Deuda conocida

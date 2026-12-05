@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { suggestCategory } from "../services/categorySuggestion";
 import api from "../services/api";
 
 export default function HomeExpense({ categories, members, user, run, close }) {
@@ -29,7 +30,18 @@ export default function HomeExpense({ categories, members, user, run, close }) {
         <div className="home-form">
           <label>
             Comercio o concepto
-            <input name="description" maxLength="255" required />
+            <input
+              name="description"
+              maxLength="255"
+              required
+              onBlur={async (event) => {
+                // Propone la categoría de la última vez; no pisa la que ya se haya elegido.
+                const select = event.target.form?.elements.category;
+                if (!select || select.value) return;
+                const proposed = await suggestCategory(event.target.value);
+                if (proposed && !select.value) select.value = String(proposed);
+              }}
+            />
           </label>
           <label>
             Total (€)

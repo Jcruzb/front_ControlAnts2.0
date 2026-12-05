@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { suggestCategory } from "../services/categorySuggestion";
 import { useNavigate } from "react-router-dom";
 import api, { getApiErrorMessage } from "../services/api";
 import { getCategories } from "../services/categories";
@@ -137,6 +138,12 @@ const AddExpense = () => {
             placeholder="¿En qué fue el gasto? (Supermercado, Netflix…) "
             value={description}
             onChange={(e) => setDescription(e.target.value)}
+            onBlur={async () => {
+              // Propone la categoría de la última vez; no pisa la que ya se haya elegido.
+              if (String(category).trim()) return;
+              const proposed = await suggestCategory(description);
+              if (proposed) setCategory((current) => (String(current).trim() ? current : String(proposed)));
+            }}
             className="w-full rounded-[24px] border border-white/10 bg-white/[0.04] px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-blue-400/50"
           />
         </div>

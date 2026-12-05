@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getApiErrorMessage } from "../services/api";
 import { add, edit } from "./service";
 import ReceiptSheet from "./ReceiptSheet";
-import { estimatedCost, money, openReceipt, pendingReceipts, scanReceipt } from "./receipts";
+import { estimatedCost, money, openReceipt, pendingReceipts, priceChange, priceText, scanReceipt } from "./receipts";
 import Checkout from "./Checkout";
 import HomeIcon from "./HomeIcon";
 import ProductSheet from "./ProductSheet";
@@ -190,10 +190,15 @@ export default function ShoppingList({ products, members, user, run, scope }) {
                         locations[p.location],
                         p.unit !== "unidades" && p.unit,
                         p.stock > 0 && p.stock + " en casa",
-                        p.last_price != null && money.format(p.last_price) + (p.last_store ? " en " + p.last_store : ""),
+                        priceText(p),
                       ]
                         .filter(Boolean)
                         .join(" · ")}
+                      {priceChange(p) ? (
+                        <span className={"pill " + (p.prices.change > 0 ? "warn" : "ok")} style={{ marginLeft: 6 }}>
+                          {priceChange(p)}
+                        </span>
+                      ) : null}
                     </small>
                   </button>
                   <span className="stepper">

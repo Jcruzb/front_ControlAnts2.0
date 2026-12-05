@@ -70,3 +70,30 @@ test("periodo: el de nómina muestra sus fechas y admite la nómina adelantada",
   assert.equal(defaultDateIn(window, "2026-12-01"), "2026-12-24");
   assert.equal(defaultDateIn(window, "2027-02-01"), "2027-01-23");
 });
+
+// Historial de precios
+import { priceChange, priceText } from "../src/household/receiptHelpers.js";
+
+test("precios: por tienda, con el más barato primero, y cambio apreciable", () => {
+  const product = {
+    last_price: "1.05",
+    last_store: "Carrefour",
+    prices: {
+      change: 12,
+      stores: [
+        { store: "Lidl", price: "0.94", per_kilo: false },
+        { store: "Carrefour", price: "1.05", per_kilo: false },
+      ],
+    },
+  };
+  assert.match(priceText(product), /0,94\s€ en Lidl · 1,05\s€ en Carrefour/);
+  assert.equal(priceChange(product), "+12 %");
+  assert.equal(priceChange({ prices: { change: -8, stores: [] } }), "−8 %");
+});
+
+test("precios: sin historial cae al último precio y no marca cambio", () => {
+  assert.match(priceText({ last_price: "2.00", last_store: "Lidl" }), /2,00\s€ en Lidl/);
+  assert.equal(priceText({ last_price: null }), "");
+  assert.equal(priceChange({}), "");
+  assert.match(priceText({ prices: { stores: [{ store: "Lidl", price: "1.99", per_kilo: true }] } }), /\/kg en Lidl/);
+});

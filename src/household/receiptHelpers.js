@@ -41,3 +41,24 @@ export function estimatedCost(products) {
   });
   return priced ? { total: total / 100, priced, missing: wanted.length - priced } : null;
 }
+
+// Texto de precios de un producto: «0,94 € en Lidl · 1,05 € en Carrefour». Con una sola
+// tienda, solo esa. Cae al último precio si aún no hay historial.
+export function priceText(product) {
+  const stores = product.prices?.stores || [];
+  if (!stores.length) {
+    if (product.last_price == null) return "";
+    return money.format(product.last_price) + (product.last_store ? " en " + product.last_store : "");
+  }
+  return stores
+    .slice(0, 2)
+    .map((row) => money.format(row.price) + (row.per_kilo ? "/kg" : "") + " en " + row.store)
+    .join(" · ");
+}
+
+// «+12 %» o «−8 %» si el precio ha cambiado de forma apreciable; vacío si no.
+export function priceChange(product) {
+  const change = product.prices?.change;
+  if (!change) return "";
+  return (change > 0 ? "+" : "−") + Math.abs(change) + " %";
+}
