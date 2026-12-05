@@ -97,3 +97,17 @@ test("precios: sin historial cae al último precio y no marca cambio", () => {
   assert.equal(priceChange({}), "");
   assert.match(priceText({ prices: { stores: [{ store: "Lidl", price: "1.99", per_kilo: true }] } }), /\/kg en Lidl/);
 });
+
+// Sugerencias por tendencia de compra
+import { rhythmText, suggestions } from "../src/household/products.js";
+
+test("sugeridos: solo los que toca y no están en la lista; con stock se pregunta", () => {
+  const rows = suggestions([
+    { id: 1, name: "Leche", wanted: 0, stock: 0, rhythm: { every: 7, since: 9 } },
+    { id: 2, name: "Pan", wanted: 1, stock: 0, rhythm: { every: 3, since: 5 } },
+    { id: 3, name: "Arroz", wanted: 0, stock: 2, rhythm: { every: 30, since: 60 } },
+    { id: 4, name: "Sal", wanted: 0, stock: 1, rhythm: null },
+  ]);
+  assert.deepEqual(rows.map((row) => [row.product.id, row.ask]), [[3, true], [1, false]]);
+  assert.equal(rhythmText({ every: 7, since: 9 }), "Cada 7 días · última compra hace 9");
+});

@@ -143,6 +143,8 @@ Carga solo la skill que aplique a la tarea:
 - Ticket de compra: «Escanear ticket» en Compra (`ShoppingList.jsx`) sube la foto o el PDF a `POST /api/household/receipts/` (la foto se reduce antes en `receipts.js`), y `ReceiptSheet.jsx` revisa la propuesta y confirma en `…/receipts/<id>/confirm/`. La lógica pura está en `receiptHelpers.js`. Los tickets leídos y sin guardar (también los enviados por Telegram) aparecen como «Ticket sin guardar». El contrato es transversal con `household/receipts.py` del backend.
 - Precios: cada producto trae `prices` (`stores` con el último precio por tienda, del más barato al más caro, y `change`, el % de cambio apreciable). Píntalos con `priceText` y `priceChange` de `receiptHelpers.js`; no añadas pantallas para esto.
 - Categoría propuesta: `suggestCategory(description)` (`src/services/categorySuggestion.js`) devuelve la categoría del último gasto con esa descripción. Úsala al salir del campo de descripción y nunca pises una categoría ya elegida.
+- Sugeridos: los productos con `rhythm` y sin `wanted` salen en Compra dentro de `<details className="suggested">` (`suggestions` y `rhythmText` en `products.js`). Con stock se pregunta «¿Queda?» (Queda → `checked_on` de hoy; Se acabó → stock 0 y a la lista); sin stock se ofrece «Añadir». Nunca se cambia nada sin un toque.
+- Dinero → Resumen muestra «Quién ha pagado» cuando hay más de un pagador en el periodo. Es informativo: la familia hace pozo común y no se calculan deudas.
 - Comprobación visual sin instalar dependencias: ver `docs/PREVIEW_HOGAR.md`.
 
 ## Deuda conocida

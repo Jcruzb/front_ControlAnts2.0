@@ -70,6 +70,13 @@ const moneyLinks = [
 
 export function MoneyOverview({ expenses, categories: available }) {
   const categories = new Map();
+  // Pozo común: solo se informa de lo que ha pagado cada uno, sin deudas.
+  const payers = new Map();
+  expenses.forEach((e) => {
+    if (!e.payer_detail) return;
+    const name = getPayerDisplayName(e.payer_detail);
+    payers.set(name, [...(payers.get(name) || []), e]);
+  });
   expenses.forEach((e) => {
     const name =
       e.category_detail?.name ||
@@ -125,6 +132,18 @@ export function MoneyOverview({ expenses, categories: available }) {
             <p className="empty">Todavía no hay gastos este mes.</p>
           )}
         </Panel>
+        {payers.size > 1 && (
+          <Panel title="Quién ha pagado">
+            {Array.from(payers, ([name, items]) => (
+              <Row
+                key={name}
+                title={name}
+                detail={items.length + (items.length === 1 ? " movimiento" : " movimientos")}
+                end={<b className="money">{total(items)}</b>}
+              />
+            ))}
+          </Panel>
+        )}
         <Panel title="Por categoría">
           {Array.from(categories, ([name, items]) => (
             <Row

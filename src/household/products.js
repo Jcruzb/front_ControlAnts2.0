@@ -24,3 +24,16 @@ export function productBadges(product) {
     badges.push(["warn", "Queda poco"]);
   return badges;
 }
+
+// Productos que toca reponer según la tendencia de compras y que aún no están en la lista.
+// Los que tienen stock son una pregunta («¿Queda?»); los demás, una sugerencia de compra.
+export function suggestions(products) {
+  return products
+    .filter((p) => p.rhythm && p.wanted === 0)
+    .map((p) => ({ product: p, ask: p.stock > 0 }))
+    .sort((a, b) => b.product.rhythm.since / b.product.rhythm.every - a.product.rhythm.since / a.product.rhythm.every)
+    .slice(0, 8);
+}
+
+export const rhythmText = (rhythm) =>
+  `Cada ${rhythm.every} días · última compra hace ${rhythm.since}`;

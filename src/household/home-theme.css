@@ -543,6 +543,33 @@
   .ticket-bar .btn {
     flex: none;
   }
+  details.suggested {
+    margin: 4px 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 4px 14px;
+    background: var(--surface-2);
+  }
+  details.suggested > summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 10px 0;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  details.suggested > summary::-webkit-details-marker {
+    display: none;
+  }
+  details.suggested .row {
+    border-top: 1px solid var(--line);
+  }
+  .suggested-actions {
+    display: inline-flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
   button.ticket-pending {
     width: 100%;
     text-align: left;

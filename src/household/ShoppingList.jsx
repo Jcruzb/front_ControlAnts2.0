@@ -7,7 +7,7 @@ import Checkout from "./Checkout";
 import HomeIcon from "./HomeIcon";
 import ProductSheet from "./ProductSheet";
 import QuickAdd from "./QuickAdd";
-import { locations } from "./products";
+import { locations, rhythmText, suggestions } from "./products";
 
 function useCart(scope) {
   const key = "controlants.hogar.carro." + scope;
@@ -85,6 +85,14 @@ export default function ShoppingList({ products, members, user, run, scope }) {
       else next[p.id] = p.wanted;
       return next;
     });
+  // Sugerencias por tendencia de compra: siempre con un toque, nunca solas.
+  const suggested = useMemo(() => suggestions(products), [products]);
+  const today = () => new Date().toLocaleDateString("sv-SE");
+  const addSuggested = (p) =>
+    run(() => edit("products", p.id, { wanted: 1, version: p.version }), "Añadido a la lista");
+  const stillHave = (p) => run(() => edit("products", p.id, { checked_on: today(), version: p.version }));
+  const ranOut = (p) =>
+    run(() => edit("products", p.id, { stock: 0, wanted: 1, version: p.version }), "Añadido a la lista");
   const change = (p, delta) =>
     run(() =>
       edit("products", p.id, {
@@ -150,6 +158,35 @@ export default function ShoppingList({ products, members, user, run, scope }) {
           <span className="pill info">Revisar</span>
         </button>
       ))}
+      {suggested.length > 0 && (
+        <details className="suggested">
+          <summary>
+            Sugeridos por vuestras compras <span className="pill info">{suggested.length}</span>
+          </summary>
+          {suggested.map(({ product: p, ask }) => (
+            <div className="row" key={p.id}>
+              <div className="row-main">
+                <strong>{ask ? `¿Queda ${p.name.toLowerCase()}?` : p.name}</strong>
+                <small>{rhythmText(p.rhythm)}</small>
+              </div>
+              {ask ? (
+                <span className="suggested-actions">
+                  <button type="button" className="chip" onClick={() => stillHave(p)}>
+                    Queda
+                  </button>
+                  <button type="button" className="chip" onClick={() => ranOut(p)}>
+                    Se acabó
+                  </button>
+                </span>
+              ) : (
+                <button type="button" className="chip" onClick={() => addSuggested(p)}>
+                  Añadir
+                </button>
+              )}
+            </div>
+          ))}
+        </details>
+      )}
       {cost && (
         <p className="hint">
           Coste aproximado de la lista: {money.format(cost.total)}
