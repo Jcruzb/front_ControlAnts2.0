@@ -16,6 +16,12 @@ export default function PeriodSettingsCard({ canEdit }) {
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
 
+  // Al entrar, pedir el estado actual: las nóminas se marcan en otra pantalla.
+  useEffect(() => {
+    refreshPeriod();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (!periodSettings) return;
     setMode(periodSettings.mode);
