@@ -1,6 +1,6 @@
 import { confirmDialog } from "../components/confirmDialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import ExpenseFinancingModal from "../components/ExpenseFinancingModal";
 import MonthNavigation from "../components/MonthNavigation";
@@ -183,6 +183,7 @@ const ExpensesWorkspace = () => {
     year,
   } = useBudgetMonth();
   const [expenses, setExpenses] = useState([]);
+  const [loadedMonthKey, setLoadedMonthKey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -224,6 +225,7 @@ const ExpensesWorkspace = () => {
       });
 
       setExpenses(unwrapCollectionResponse(data));
+      setLoadedMonthKey(`${year}-${month}`);
 
       if (includeCategories) {
         const [categoriesData, payersData] = await Promise.all([
@@ -259,6 +261,47 @@ const ExpensesWorkspace = () => {
   useEffect(() => {
     fetchExpenses({ includeCategories: true, includePayers: true });
   }, [fetchExpenses]);
+
+  // Enlace directo a un gasto (?gasto=ID&mes=AAAA-MM), p. ej. desde «Últimos
+  // gastos»: se coloca en su mes y abre el detalle al cargar.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedExpenseId = searchParams.get("gasto");
+  const linkedMonth = searchParams.get("mes");
+  useEffect(() => {
+    const [linkedYear, linkedMonthNumber] = String(linkedMonth || "")
+      .split("-")
+      .map(Number);
+    if (!linkedExpenseId || !linkedYear || !linkedMonthNumber) return;
+    if (linkedYear !== year) setYear(linkedYear);
+    if (linkedMonthNumber !== month) setMonth(linkedMonthNumber);
+    // Solo al llegar con el enlace; luego el usuario navega libremente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedExpenseId, linkedMonth]);
+  useEffect(() => {
+    if (!linkedExpenseId || loading) return;
+    const [linkedYear, linkedMonthNumber] = String(linkedMonth || "")
+      .split("-")
+      .map(Number);
+    // Espera a que estén cargados los gastos del mes del enlace.
+    if (
+      linkedYear &&
+      loadedMonthKey !== `${linkedYear}-${linkedMonthNumber}` &&
+      !error
+    )
+      return;
+    const found = expenses.find(
+      (expense) => String(expense.id) === linkedExpenseId
+    );
+    if (found) setDetailExpense(found);
+    setSearchParams(
+      (params) => {
+        params.delete("gasto");
+        params.delete("mes");
+        return params;
+      },
+      { replace: true }
+    );
+  }, [error, expenses, linkedExpenseId, linkedMonth, loadedMonthKey, loading, setSearchParams]);
 
   const categoryLookup = useMemo(
     () => buildCategoryLookup(categories),

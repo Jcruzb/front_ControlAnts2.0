@@ -34,17 +34,28 @@ function Panel({ title, action, children }) {
     </article>
   );
 }
-function Row({ title, detail, end }) {
-  return (
-    <div className="row">
+function Row({ title, detail, end, to, label }) {
+  const body = (
+    <>
       <div className="text">
         <strong>{title}</strong>
         {detail && <small>{detail}</small>}
       </div>
       {end}
-    </div>
+    </>
+  );
+  if (!to) return <div className="row">{body}</div>;
+  return (
+    <Link className="row tap" to={to} aria-label={label}>
+      {body}
+      <HomeIcon name="chevron" />
+    </Link>
   );
 }
+
+/** Enlace al detalle de un gasto en su mes (la página de Gastos lo abre). */
+export const expenseDetailUrl = (expense) =>
+  `/expenses?gasto=${encodeURIComponent(expense.id)}&mes=${String(expense.date).slice(0, 7)}`;
 
 const moneyLinks = [
   ["Gastos", "/household?section=dinero&action=gasto", "Añadir gasto"],
@@ -98,6 +109,8 @@ export function MoneyOverview({ expenses, categories: available }) {
             .map((e) => (
               <Row
                 key={e.id}
+                to={expenseDetailUrl(e)}
+                label={`Ver detalle: ${e.description || "Gasto"}, ${money.format(e.amount)}`}
                 title={e.description || "Gasto"}
                 detail={[
                   shortDate(e.date),

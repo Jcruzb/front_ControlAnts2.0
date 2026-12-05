@@ -125,6 +125,7 @@ Carga solo la skill que aplique a la tarea:
 - Confirmaciones: `confirmDialog()` de `src/components/confirmDialog.js`, nunca `window.confirm`.
 - Hogar funciona sin red en lectura: `src/household/offline.js` guarda la última copia de cada sección, `public/sw.js` cachea el armazón (nunca `/api/`) y `Household.jsx` refresca cada 30 s.
 - Añadir rápido (`QuickAdd.jsx`) envía texto libre a `POST /api/household/command/` («Apunta …», «Tarea …»). Cambios en ese vocabulario son transversales con el backend (`household/commands.py`).
+- Enlace directo a un gasto: `/expenses?gasto=ID&mes=AAAA-MM` coloca Gastos en ese mes y abre su detalle (lo usa «Últimos gastos» de Dinero vía `expenseDetailUrl`). Las filas pulsables de Hogar usan `<Link className="row tap">` con chevron.
 - Comprobación visual sin instalar dependencias: ver `docs/PREVIEW_HOGAR.md`.
 
 ## Deuda conocida
