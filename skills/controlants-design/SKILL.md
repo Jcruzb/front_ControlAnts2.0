@@ -114,3 +114,23 @@ For UI changes, run:
 - `npm run build`
 
 Manually reason through 320px, 390px, 768px, and desktop widths. For Hogar screens, render them with sample data as described in `docs/PREVIEW_HOGAR.md` and check light and dark.
+
+
+## Un solo diseño en toda la app (regla permanente)
+
+ControlAnts es una sola app y debe verse como una sola, aunque por dentro tenga módulos o servicios distintos. Antes de crear o tocar cualquier pantalla, comprueba esta lista:
+
+1. **Referencia única.** El sistema visual es el de Hogar: tokens de `.app-shell` y componentes `.hui` de `src/household/home-theme.css`, con estilo sobrio tipo Apple. Una pantalla nueva nace con ese sistema; no se añaden paletas, radios ni tipografías propias.
+2. **Mismo tema en todas partes.** La app sigue el modo claro u oscuro elegido (Sistema, Claro, Oscuro). Ninguna pantalla nueva puede fijar un tono.
+3. **Cinco pestañas, ni una más.** Inicio, Compra, Tareas, Dinero y Más. Lo nuevo vive como una línea, una fila o un estado dentro de una pantalla existente.
+4. **Un número principal por pantalla.** En Presupuesto es «Llevas gastado X € de Y €»; lo demás va en segundo plano o plegado (`<details>`).
+5. **Mostrar solo cuando hay algo que decir.** Nada de tarjetas vacías ni con ceros; filtros y detalles, plegados por defecto.
+6. **Una decisión por toque.** Lo que la app ya sabe se confirma con un botón, nunca con un formulario.
+7. **Un solo asistente.** Se llama Nilo y tiene una única entrada en el menú.
+
+### Deuda declarada (no ampliar)
+
+Las páginas de finanzas (`src/pages`, `src/components`, `src/copilot`) siguen en Tailwind con colores oscuros fijos (`text-white`, `bg-white/[0.04]`, `border-white/10`…) dentro de `.tw-zone`, y `AppShell` fuerza ahí el tono oscuro. Es la única excepción a la regla 2 y está pendiente de migrar a `.hui`. Mientras tanto:
+
+- No añadas clases de color fijas nuevas en esas páginas; si tocas un bloque, pásalo a los tokens de `.app-shell`.
+- No copies ese estilo a pantallas nuevas.

@@ -110,11 +110,11 @@ export default function HouseholdAssistant({ telegram, run }) {
         </div>
       </article>
       <article>
-        <h2>Copiloto financiero</h2>
+        <h2>Nilo</h2>
         <p>Para preguntas sobre presupuesto, gastos e ingresos.</p>
         <div className="home-actions spaced">
           <Link className="ghost" to="/copilot">
-            Abrir Copiloto
+            Abrir Nilo
           </Link>
         </div>
       </article>

@@ -52,6 +52,12 @@ Guía breve para continuar el desarrollo del frontend. Mantener este archivo cor
 - No asumir una forma única de categoría: puede venir como `category`, `category_name` o `category_detail`.
 - Validación mínima antes de cerrar cambios: `npm run lint` y `npm run build`.
 
+## Diseño: regla permanente
+
+- Antes de crear o modificar cualquier pantalla, lee `skills/controlants-design/SKILL.md`, sección «Un solo diseño en toda la app», y cumple su lista. Vale para cualquier módulo nuevo.
+- El asistente se llama Nilo y solo tiene una entrada en el menú (`/copilot`).
+- Presupuesto: la cifra principal es «Llevas gastado X € de Y €» (`actualSpent` sobre `adjustedPlannedBudget`); ingresos y balance van plegados en «Ver ingresos y balance». Los filtros empiezan plegados.
+
 ## Skills del proyecto
 
 Carga solo la skill que aplique a la tarea:

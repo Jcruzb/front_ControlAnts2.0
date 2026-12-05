@@ -78,7 +78,7 @@ function Router() {
         <Route path="/recurring" element={<PrivateRoute><RecurringPayments /></PrivateRoute>} />
         <Route path="/categories" element={<PrivateRoute><Categories /></PrivateRoute>} />
         <Route path="/account" element={<PrivateRoute><Account /></PrivateRoute>} />
-        <Route path="/copilot" element={<PrivateRoute><Suspense fallback={<div className="py-20 text-center text-sm text-slate-500">Preparando Copiloto…</div>}><CopilotPage /></Suspense></PrivateRoute>} />
+        <Route path="/copilot" element={<PrivateRoute><Suspense fallback={<div className="py-20 text-center text-sm text-slate-500">Preparando a Nilo…</div>}><CopilotPage /></Suspense></PrivateRoute>} />
         <Route path="/nilo-lab" element={<PrivateRoute><Suspense fallback={<div className="py-20 text-center text-sm text-slate-500">Preparando a Nilo…</div>}><NiloLab /></Suspense></PrivateRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

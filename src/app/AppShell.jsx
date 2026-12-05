@@ -28,8 +28,7 @@ const MONEY_NAV = [
   ["Categorías", "/categories"],
 ];
 const MORE_NAV = [
-  ["Nilo", home("nilo")],
-  ["Copiloto", "/copilot"],
+  ["Nilo", "/copilot"],
   ["Mi cuenta", "/account"],
 ];
 const TABS = HOME_NAV.slice(0, 3);

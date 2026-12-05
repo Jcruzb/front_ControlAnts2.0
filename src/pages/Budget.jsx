@@ -1467,7 +1467,7 @@ export default function Budget() {
       <section className="min-w-0 max-w-full space-y-5">
         <div className="min-w-0 max-w-full overflow-hidden rounded-[36px] border border-white/8 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02))] p-4 shadow-[0_28px_80px_rgba(0,0,0,0.26)] backdrop-blur-xl sm:p-8">
           <p className="text-[11px] uppercase tracking-[0.28em] text-slate-500">
-            Budget mensual
+            Presupuesto
           </p>
           <div className="mt-3 flex min-w-0 flex-col gap-5">
             <div className="min-w-0">
@@ -1479,6 +1479,46 @@ export default function Budget() {
               </p>
             </div>
 
+            {/* Una sola cifra principal; el resto, en segundo plano. */}
+            <div className="min-w-0">
+              <p className="break-words text-lg text-slate-300 sm:text-xl">
+                Llevas gastado{" "}
+                <strong className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                  {monthlySummary.actualSpent.toFixed(2)} €
+                </strong>{" "}
+                de {monthlySummary.adjustedPlannedBudget.toFixed(2)} €
+              </p>
+              <div
+                className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-white/10"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(monthlySummary.budgetUsagePercentage)}
+                aria-label="Presupuesto gastado"
+              >
+                <div
+                  className={`h-full rounded-full ${
+                    monthlySummary.isOverBudget ? "bg-rose-400" : "bg-emerald-400"
+                  }`}
+                  style={{ width: `${monthlySummary.budgetUsagePercentage}%` }}
+                />
+              </div>
+              <p className="mt-3 text-sm text-slate-400">
+                {monthlySummary.adjustedPlannedBudget - monthlySummary.actualSpent >= 0
+                  ? `Te quedan ${(monthlySummary.adjustedPlannedBudget - monthlySummary.actualSpent).toFixed(2)} € del presupuesto`
+                  : `Te has pasado ${(monthlySummary.actualSpent - monthlySummary.adjustedPlannedBudget).toFixed(2)} €`}
+                {monthlySummary.unplannedSpent > 0
+                  ? ` · ${monthlySummary.unplannedSpent.toFixed(2)} € fuera de lo previsto`
+                  : ""}
+              </p>
+            </div>
+
+            <details className="group min-w-0">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-200 transition hover:bg-white/[0.08]">
+                <span className="group-open:hidden">Ver ingresos y balance</span>
+                <span className="hidden group-open:inline">Ocultar ingresos y balance</span>
+              </summary>
+              <div className="mt-4">
             <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 xl:grid-cols-[1fr_1.6fr_1fr]">
               <div className="min-w-0 rounded-[28px] border border-emerald-300/20 bg-emerald-500/[0.08] p-4">
                 <MetricLabel help="Total de ingresos planificados para este mes, incluidos los ya cobrados. Registrar un cobro no aumenta este total.">
@@ -1528,6 +1568,8 @@ export default function Budget() {
                 </p>
               </div>
             </div>
+              </div>
+            </details>
           </div>
         </div>
 
@@ -1631,7 +1673,6 @@ export default function Budget() {
                 setBudgetTypeFilter("all");
                 setBudgetCategoryFilter("all");
               }}
-              defaultExpanded
             />
           ) : null}
 
