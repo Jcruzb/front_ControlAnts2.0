@@ -64,7 +64,7 @@ async function load(section) {
       const date = new Date();
       const current = await api
         .get("/period/")
-        .then((response) => response.data.current)
+        .then((data) => data?.current ?? null)
         .catch(() => null);
       const expenses = api
         .get("/expenses/", {

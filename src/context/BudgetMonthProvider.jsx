@@ -28,7 +28,9 @@ export function BudgetMonthProvider({ children }) {
   const refreshPeriod = useCallback(async () => {
     if (!userId) return null;
     try {
-      const { data } = await api.get("/period/", { params: { year, month } });
+      // El cliente `api` ya devuelve el cuerpo de la respuesta, no el objeto de axios.
+      const data = await api.get("/period/", { params: { year, month } });
+      if (!data || typeof data !== "object" || !data.current) return null;
       setPeriod(data);
       setWindows((current) => ({
         ...current,
