@@ -528,6 +528,78 @@
     padding-left: 0;
     padding-right: 0;
   }
+  /* ── Ticket de compra ───────────────────────────────────── */
+  .ticket-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .ticket-bar small {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .ticket-bar .btn {
+    flex: none;
+  }
+  button.ticket-pending {
+    width: 100%;
+    text-align: left;
+    background: var(--surface);
+    border: 0;
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 8px 14px;
+    margin-bottom: 12px;
+  }
+  .receipt-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .receipt-head {
+    margin-top: 18px;
+  }
+  .receipt-lines .row {
+    align-items: flex-start;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .receipt-lines .row.off .ticket-text small {
+    text-decoration: line-through;
+    color: var(--faint);
+  }
+  .receipt-lines .ticket-text {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 4px 0 6px;
+    min-height: 26px;
+  }
+  .receipt-lines .ticket-text small {
+    overflow-wrap: anywhere;
+  }
+  .receipt .home-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .receipt-pick {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .receipt-pick select {
+    flex: 1;
+    min-width: 0;
+  }
+  .receipt-pick .qty {
+    width: 64px;
+    flex: none;
+    text-align: center;
+  }
   /* Fila que abre un detalle: toda la fila es pulsable, con chevron. */
   a.row.tap {
     color: inherit;

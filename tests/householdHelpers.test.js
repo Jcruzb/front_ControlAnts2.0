@@ -31,3 +31,21 @@ test("productBadges avisa de caducidad y de poco stock", () => {
   assert.deepEqual(productBadges({ stock: 0, min_stock: 0, expires_on: iso(-1) }), []);
   assert.deepEqual(productBadges({ stock: 5, min_stock: 2, expires_on: null }), []);
 });
+
+test("ticket: cuerpo de confirmación y coste aproximado de la lista", async () => {
+  const { confirmBody, draftLines, estimatedCost } = await import("../src/household/receiptHelpers.js");
+  const plan = { store: "Lidl", lines: [
+    { index: 0, text: "LECHE", quantity: 6, product: 1, keep: true, name: "Leche" },
+    { index: 1, text: "MUG", quantity: 1, product: null, keep: false, name: "Mug" },
+  ] };
+  const lines = draftLines(plan);
+  assert.equal(lines[1].product, "new");
+  const body = confirmBody(plan, lines, { store: " ", date: "2026-12-05", total: "7,44", category: "3", payer: "" });
+  assert.deepEqual(body.lines[1], { index: 1, keep: false, product: null, name: "Mug", quantity: 1 });
+  assert.deepEqual([body.store, body.total, body.category, body.payer, body.inventory], ["Lidl", "7.44", 3, null, true]);
+  assert.deepEqual(
+    estimatedCost([{ wanted: 6, last_price: "0.94" }, { wanted: 2, last_price: null }, { wanted: 0, last_price: "9.00" }]),
+    { total: 5.64, priced: 1, missing: 1 },
+  );
+  assert.equal(estimatedCost([{ wanted: 1, last_price: null }]), null);
+});

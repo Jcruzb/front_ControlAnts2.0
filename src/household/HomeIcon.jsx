@@ -29,6 +29,7 @@ const paths = {
   close: "M6 6l12 12 M18 6L6 18",
   repeat: "M4 9a8 8 0 0 1 14-3l2 2 M20 4v4h-4 M20 15a8 8 0 0 1-14 3l-2-2 M4 20v-4h4",
   chevron: "M9 5l7 7-7 7",
+  ticket: "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6",
   send: "M12 19V5 M6 11l6-6 6 6",
 };
 export default function HomeIcon({ name, className = "icon" }) {

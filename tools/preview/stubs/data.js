@@ -3,7 +3,7 @@ const iso = (ms) => new Date(now + ms).toISOString();
 const day = (n) => new Date(now + n*24*h).toISOString().slice(0,10);
 export const db = {
   products: [
-    {id:1,name:"Leche",unit:"briks",location:"fridge",stock:1,wanted:6,version:1,min_stock:2,expires_on:day(2),aisle:"Lácteos"},
+    {id:1,name:"Leche",unit:"briks",location:"fridge",stock:1,wanted:6,version:1,last_price:"0.94",last_store:"Carrefour",min_stock:2,expires_on:day(2),aisle:"Lácteos"},
     {id:2,name:"Pan",unit:"unidades",location:"pantry",stock:0,wanted:2,version:1,min_stock:0,expires_on:null,aisle:"Panadería"},
     {id:3,name:"Huevos",unit:"docenas",location:"fridge",stock:1,wanted:1,version:1,min_stock:0,expires_on:null,aisle:"Lácteos"},
     {id:4,name:"Tomate triturado",unit:"botes",location:"pantry",stock:4,wanted:0,version:1,min_stock:0,expires_on:null,aisle:""},

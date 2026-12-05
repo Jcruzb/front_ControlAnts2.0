@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getApiErrorMessage } from "../services/api";
 import { add, edit } from "./service";
+import ReceiptSheet from "./ReceiptSheet";
+import { estimatedCost, money, openReceipt, pendingReceipts, scanReceipt } from "./receipts";
 import Checkout from "./Checkout";
 import HomeIcon from "./HomeIcon";
 import ProductSheet from "./ProductSheet";
@@ -31,6 +34,35 @@ export default function ShoppingList({ products, members, user, run, scope }) {
   const [cart, setCart] = useCart(scope);
   const [editing, setEditing] = useState(null);
   const [paying, setPaying] = useState(false);
+  // Ticket: se lee al elegir la foto o el PDF y se revisa antes de guardar nada.
+  const picker = useRef(null);
+  const [ticket, setTicket] = useState({ plan: null, reading: false, error: "", pending: [] });
+  const loadPending = useCallback(
+    () =>
+      pendingReceipts()
+        .then((pending) => setTicket((t) => ({ ...t, pending: Array.isArray(pending) ? pending : [] })))
+        .catch(() => {}),
+    [],
+  );
+  useEffect(() => {
+    loadPending();
+  }, [loadPending]);
+  async function readTicket(action) {
+    setTicket((t) => ({ ...t, reading: true, error: "" }));
+    try {
+      const plan = await action();
+      setTicket((t) => ({ ...t, reading: false, plan }));
+    } catch (err) {
+      const message =
+        err?.response?.status === 413
+          ? "El archivo pesa demasiado. Prueba con una foto más pequeña o con el PDF."
+          : err?.response
+            ? getApiErrorMessage(err)
+            : "Sin conexión. Inténtalo de nuevo cuando vuelva la red.";
+      setTicket((t) => ({ ...t, reading: false, error: message }));
+    }
+  }
+  const cost = useMemo(() => estimatedCost(products), [products]);
   const wanted = useMemo(() => products.filter((p) => p.wanted > 0), [products]);
   const picked = wanted.filter((p) => Number(cart[p.id]) > 0);
   const groups = useMemo(() => {
@@ -74,6 +106,56 @@ export default function ShoppingList({ products, members, user, run, scope }) {
       <p className="hint">
         Escribe o dicta varios productos a la vez. La cantidad es opcional.
       </p>
+      <div className="ticket-bar">
+        <input
+          ref={picker}
+          type="file"
+          accept="image/*,application/pdf"
+          hidden
+          aria-label="Foto o PDF del ticket"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) readTicket(() => scanReceipt(file));
+          }}
+        />
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={ticket.reading}
+          onClick={() => picker.current?.click()}
+        >
+          <HomeIcon name="ticket" />
+          {ticket.reading ? "Leyendo el ticket…" : "Escanear ticket"}
+        </button>
+        <small>
+          Foto o PDF: pasa la compra al inventario, la quita de la lista y guarda el gasto.
+        </small>
+      </div>
+      {ticket.error && <p role="alert">{ticket.error}</p>}
+      {ticket.pending.map((row) => (
+        <button
+          type="button"
+          className="row tap ticket-pending"
+          key={row.id}
+          disabled={ticket.reading}
+          onClick={() => readTicket(() => openReceipt(row.id))}
+        >
+          <span className="text">
+            <strong>Ticket sin guardar · {row.store}</strong>
+            <small>
+              {[row.total != null && money.format(row.total), row.lines + " líneas"].filter(Boolean).join(" · ")}
+            </small>
+          </span>
+          <span className="pill info">Revisar</span>
+        </button>
+      ))}
+      {cost && (
+        <p className="hint">
+          Coste aproximado de la lista: {money.format(cost.total)}
+          {cost.missing > 0 ? ` (faltan precios de ${cost.missing})` : ""}, según tus últimos tickets.
+        </p>
+      )}
 
       {!wanted.length && (
         <div className="list">
@@ -104,7 +186,12 @@ export default function ShoppingList({ products, members, user, run, scope }) {
                   <button type="button" className="row-main" onClick={() => setEditing(p)}>
                     <strong>{p.name}</strong>
                     <small>
-                      {[locations[p.location], p.unit !== "unidades" && p.unit, p.stock > 0 && p.stock + " en casa"]
+                      {[
+                        locations[p.location],
+                        p.unit !== "unidades" && p.unit,
+                        p.stock > 0 && p.stock + " en casa",
+                        p.last_price != null && money.format(p.last_price) + (p.last_store ? " en " + p.last_store : ""),
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </small>
@@ -149,6 +236,20 @@ export default function ShoppingList({ products, members, user, run, scope }) {
             setPaying(false);
           }}
           onCancel={paying ? () => setPaying(false) : undefined}
+        />
+      )}
+      {ticket.plan && (
+        <ReceiptSheet
+          key={ticket.plan.id}
+          plan={ticket.plan}
+          products={products}
+          members={members}
+          user={user}
+          run={run}
+          onClose={(changed) => {
+            setTicket((t) => ({ ...t, plan: null }));
+            if (changed) loadPending();
+          }}
         />
       )}
       {editing && (

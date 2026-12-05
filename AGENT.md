@@ -126,6 +126,7 @@ Carga solo la skill que aplique a la tarea:
 - Hogar funciona sin red en lectura: `src/household/offline.js` guarda la última copia de cada sección, `public/sw.js` cachea el armazón (nunca `/api/`) y `Household.jsx` refresca cada 30 s.
 - Añadir rápido (`QuickAdd.jsx`) envía texto libre a `POST /api/household/command/` («Apunta …», «Tarea …»). Cambios en ese vocabulario son transversales con el backend (`household/commands.py`).
 - Enlace directo a un gasto: `/expenses?gasto=ID&mes=AAAA-MM` coloca Gastos en ese mes y abre su detalle (lo usa «Últimos gastos» de Dinero vía `expenseDetailUrl`). Las filas pulsables de Hogar usan `<Link className="row tap">` con chevron.
+- Ticket de compra: «Escanear ticket» en Compra (`ShoppingList.jsx`) sube la foto o el PDF a `POST /api/household/receipts/` (la foto se reduce antes en `receipts.js`), y `ReceiptSheet.jsx` revisa la propuesta y confirma en `…/receipts/<id>/confirm/`. La lógica pura está en `receiptHelpers.js`. Los tickets leídos y sin guardar (también los enviados por Telegram) aparecen como «Ticket sin guardar». El contrato es transversal con `household/receipts.py` del backend.
 - Comprobación visual sin instalar dependencias: ver `docs/PREVIEW_HOGAR.md`.
 
 ## Deuda conocida
