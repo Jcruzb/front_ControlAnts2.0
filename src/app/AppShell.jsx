@@ -50,7 +50,8 @@ function Brand() {
 /**
  * Marco único de la app: barra lateral en escritorio y pestañas en móvil.
  * - Hogar pasa `title`, `caption` y `action`, y su contenido usa el sistema .hui.
- * - Las páginas de finanzas (Tailwind) se pintan con `finance`, siempre en oscuro
+ * - Las páginas de finanzas (Tailwind) se pintan con `finance` y siguen el mismo tono que el resto
+ *   (en claro, por la capa `.tw-zone` de home-theme.css)
  *   hasta que se migren al tema claro.
  */
 export default function AppShell({ title, caption, action, finance = false, children }) {
@@ -96,7 +97,7 @@ export default function AppShell({ title, caption, action, finance = false, chil
   );
 
   return (
-    <div className="app-shell" data-tone={finance ? "dark" : tone}>
+    <div className="app-shell" data-tone={tone}>
       <aside className="hui rail">
         <Brand />
         <nav aria-label="Hogar">{HOME_NAV.map(item)}</nav>

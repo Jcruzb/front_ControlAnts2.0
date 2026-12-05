@@ -75,12 +75,14 @@ async function load(section) {
         })
         .then(unwrapCollectionResponse);
       if (section === "Dinero") {
-        const [rows, categories, members] = await Promise.all([
+        const [rows, categories, members, accounts] = await Promise.all([
           expenses,
           getCategories(),
           getFamilyMembers(),
+          // Módulo opcional: si está apagado o falla, no se muestra nada.
+          api.get("/accounts/").catch(() => null),
         ]);
-        return { expenses: rows, categories, members };
+        return { expenses: rows, categories, members, accounts: accounts?.enabled ? accounts.accounts : [] };
       }
       const [products, tasks, members, rows] = await Promise.all([
         list("products"),
@@ -281,7 +283,7 @@ function Workspace({ scope, user }) {
               <MoneyOverview
                 expenses={data.expenses}
                 categories={data.categories}
-              />
+               accounts={data.accounts} />
             )}
             {section === "Compra" && (
               <ShoppingList

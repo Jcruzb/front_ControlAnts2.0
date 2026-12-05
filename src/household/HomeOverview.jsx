@@ -68,7 +68,7 @@ const moneyLinks = [
   ["Categorías", "/categories", "Categorías"],
 ];
 
-export function MoneyOverview({ expenses, categories: available }) {
+export function MoneyOverview({ expenses, categories: available, accounts = [] }) {
   const categories = new Map();
   // Pozo común: solo se informa de lo que ha pagado cada uno, sin deudas.
   const payers = new Map();
@@ -132,6 +132,18 @@ export function MoneyOverview({ expenses, categories: available }) {
             <p className="empty">Todavía no hay gastos este mes.</p>
           )}
         </Panel>
+        {accounts.length > 0 && (
+          <Panel title="Cuentas">
+            {accounts.map((account) => (
+              <Row
+                key={account.id}
+                title={account.name}
+                detail={account.owner_name || "Común"}
+                end={<b className="money">{money.format(account.balance)}</b>}
+              />
+            ))}
+          </Panel>
+        )}
         {payers.size > 1 && (
           <Panel title="Quién ha pagado">
             {Array.from(payers, ([name, items]) => (

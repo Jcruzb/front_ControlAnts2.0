@@ -130,7 +130,8 @@ ControlAnts es una sola app y debe verse como una sola, aunque por dentro tenga 
 
 ### Deuda declarada (no ampliar)
 
-Las páginas de finanzas (`src/pages`, `src/components`, `src/copilot`) siguen en Tailwind con colores oscuros fijos (`text-white`, `bg-white/[0.04]`, `border-white/10`…) dentro de `.tw-zone`, y `AppShell` fuerza ahí el tono oscuro. Es la única excepción a la regla 2 y está pendiente de migrar a `.hui`. Mientras tanto:
+Las páginas de finanzas (`src/pages`, `src/components`, `src/copilot`) siguen escritas en Tailwind con colores oscuros fijos (`text-white`, `bg-white/[0.04]`, `border-white/10`…) dentro de `.tw-zone`. Ya siguen el tono de la app: en claro las traduce la capa «Tema claro en las páginas de finanzas» de `home-theme.css`. Esa capa es un puente, no el destino:
 
-- No añadas clases de color fijas nuevas en esas páginas; si tocas un bloque, pásalo a los tokens de `.app-shell`.
+- No añadas clases de color fijas nuevas en esas páginas; si tocas un bloque, pásalo a los tokens de `.app-shell` o a `.hui`.
+- Si usas una familia de color Tailwind que la capa no traduce, añádela a la capa en el mismo cambio y compruébala en claro y en oscuro.
 - No copies ese estilo a pantallas nuevas.

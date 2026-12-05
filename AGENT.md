@@ -145,11 +145,12 @@ Carga solo la skill que aplique a la tarea:
 - Categoría propuesta: `suggestCategory(description)` (`src/services/categorySuggestion.js`) devuelve la categoría del último gasto con esa descripción. Úsala al salir del campo de descripción y nunca pises una categoría ya elegida.
 - Sugeridos: los productos con `rhythm` y sin `wanted` salen en Compra dentro de `<details className="suggested">` (`suggestions` y `rhythmText` en `products.js`). Con stock se pregunta «¿Queda?» (Queda → `checked_on` de hoy; Se acabó → stock 0 y a la lista); sin stock se ofrece «Añadir». Nunca se cambia nada sin un toque.
 - Dinero → Resumen muestra «Quién ha pagado» cuando hay más de un pagador en el periodo. Es informativo: la familia hace pozo común y no se calculan deudas.
+- Cuentas (opcional, apagado por defecto): se activa y gestiona en Cuenta (`AccountsCard`, `GET/PATCH/POST /api/accounts/`). Activo, Dinero → Resumen muestra el panel «Cuentas». Ningún formulario pide la cuenta: el backend asigna la de quien paga o cobra.
 - Comprobación visual sin instalar dependencias: ver `docs/PREVIEW_HOGAR.md`.
 
 ## Deuda conocida
 
-- Las páginas de finanzas no tienen tema claro: `AppShell` fuerza el tono oscuro en ellas.
+- Las páginas de finanzas siguen el tono de la app gracias a una capa de traducción en `home-theme.css`; siguen pendientes de migrar a `.hui`.
 - Los avisos en el dispositivo solo saltan con la app abierta; con la app cerrada llegan por Telegram (no hay Web Push).
 - Las colecciones de Guardados siguen fijas en el código (`Saved.jsx` y `household/saved.py`).
 

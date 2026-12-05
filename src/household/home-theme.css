@@ -89,6 +89,52 @@
   min-width: 0;
   padding: 24px clamp(16px, 3vw, 40px) 40px;
 }
+/* Tema claro en las páginas de finanzas. Están escritas en Tailwind con colores
+   oscuros fijos; esta capa los traduce a los tokens de la app para que toda la app
+   siga el mismo tono. Al migrar una pantalla a .hui, deja de necesitarla. */
+.app-shell[data-tone="light"] .tw-zone {
+  color: var(--ink);
+}
+.app-shell[data-tone="light"] .tw-zone :is([class~="text-white"], [class~="text-slate-50"], [class~="text-slate-100"], [class~="text-slate-200"]) {
+  color: var(--ink);
+}
+.app-shell[data-tone="light"] .tw-zone :is([class~="text-slate-300"], [class~="text-slate-400"], [class~="text-slate-500"], [class~="text-slate-600"]) {
+  color: var(--muted);
+}
+.app-shell[data-tone="light"] .tw-zone :is([class*="bg-white/"], [class*="bg-black/"]) {
+  background-color: rgba(60, 60, 67, 0.06);
+}
+.app-shell[data-tone="light"] .tw-zone :is([class*="bg-[linear-gradient"], [class*="bg-[radial-gradient"], [class*="bg-[#"]) {
+  background-image: none;
+  background-color: var(--surface);
+}
+.app-shell[data-tone="light"] .tw-zone :is([class~="bg-black/70"], [class~="bg-black/60"], [class~="bg-black/40"])[class~="fixed"] {
+  background-color: rgba(0, 0, 0, 0.4);
+}
+.app-shell[data-tone="light"] .tw-zone [class*="border-white/"] {
+  border-color: var(--line);
+}
+.app-shell[data-tone="light"] .tw-zone [class*="shadow-["] {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07);
+}
+.app-shell[data-tone="light"] .tw-zone :is(input, textarea, select)::placeholder {
+  color: var(--faint);
+}
+.app-shell[data-tone="light"] .tw-zone :is([class*="text-emerald-1"], [class*="text-emerald-2"], [class*="text-emerald-3"], [class*="text-green-2"], [class*="text-green-3"]) {
+  color: var(--green);
+}
+.app-shell[data-tone="light"] .tw-zone :is([class*="text-blue-1"], [class*="text-blue-2"], [class*="text-blue-3"], [class*="text-cyan-1"], [class*="text-cyan-2"], [class*="text-cyan-3"], [class*="text-sky-2"], [class*="text-sky-3"]) {
+  color: var(--accent-ink);
+}
+.app-shell[data-tone="light"] .tw-zone :is([class*="text-rose-1"], [class*="text-rose-2"], [class*="text-rose-3"], [class*="text-red-1"], [class*="text-red-2"], [class*="text-red-3"]) {
+  color: #c9342b;
+}
+.app-shell[data-tone="light"] .tw-zone :is([class*="text-amber-1"], [class*="text-amber-2"], [class*="text-amber-3"], [class*="text-yellow-1"], [class*="text-yellow-2"], [class*="text-orange-2"], [class*="text-orange-3"]) {
+  color: #9a6700;
+}
+.app-shell[data-tone="light"] .tw-zone :is([class*="text-violet-2"], [class*="text-violet-3"], [class*="text-purple-2"], [class*="text-purple-3"], [class*="text-indigo-2"], [class*="text-indigo-3"]) {
+  color: #5b3fc4;
+}
 .copilot-fab {
   --safe-left: calc(var(--rail) + 1rem);
 }
