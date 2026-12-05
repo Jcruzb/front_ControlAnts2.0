@@ -21,7 +21,7 @@ export default function HouseholdAssistant({ telegram, run }) {
       <article>
         <h2>Nilo en casa</h2>
         <p>
-          Prueba «Mis tareas», «Lista», «Apunta 2 leche», «Compré 4 leche»,
+          Prueba «Mis tareas», «Lista», «Apunta leche, 2 pan y huevos», «Compré 4 leche»,
           «Tarea montar la cama» o «Ver serie Severance».
         </p>
         <p>
