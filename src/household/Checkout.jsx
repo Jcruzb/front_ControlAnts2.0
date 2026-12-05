@@ -13,7 +13,21 @@ function localDate() {
     .slice(0, 10);
 }
 
-export default function Checkout({ products, scope, run, members = [], user }) {
+/**
+ * Cierre de la compra. Por defecto muestra su propia lista con casillas;
+ * si recibe `quantities` (lo marcado en la lista) solo pide los datos del gasto.
+ */
+export default function Checkout({
+  products,
+  scope,
+  run,
+  members = [],
+  user,
+  quantities: given,
+  embedded = false,
+  onDone,
+  onCancel,
+}) {
   const storageKey = "controlants.checkout." + scope;
   const [pending, setPending] = useState(() => {
     try {
@@ -28,7 +42,8 @@ export default function Checkout({ products, scope, run, members = [], user }) {
   const lookup = mode + date;
   const choices = options?.lookup === lookup ? options.rows : [];
   const choiceError = options?.lookup === lookup ? options.error : "";
-  const [quantities, setQuantities] = useState({});
+  const [own, setQuantities] = useState({});
+  const quantities = given ?? own;
   const [formError, setFormError] = useState("");
   const wanted = products.filter((p) => p.wanted > 0);
   useEffect(() => {
@@ -68,6 +83,7 @@ export default function Checkout({ products, scope, run, members = [], user }) {
       }
       clearDraft();
       setQuantities({});
+      onDone?.();
     }, "Compra confirmada");
   }
   function review(event) {
@@ -136,21 +152,33 @@ export default function Checkout({ products, scope, run, members = [], user }) {
         </ul>
         <p>{pending.label}</p>
         <div className="home-actions">
-          <button onClick={confirm}>Confirmar compra</button>
-          <button onClick={clearDraft}>Volver a la lista</button>
+          <button className="btn" onClick={confirm}>
+            Confirmar compra
+          </button>
+          <button className="ghost" onClick={clearDraft}>
+            Volver a la lista
+          </button>
         </div>
       </article>
     );
-  if (!wanted.length) return null;
+  if (!wanted.length || (embedded && !given)) return null;
   return (
     <article>
-      <h2>En el supermercado</h2>
+      <div className="between">
+        <h2>Terminar compra</h2>
+        {onCancel && (
+          <button type="button" className="link" onClick={onCancel}>
+            Seguir comprando
+          </button>
+        )}
+      </div>
       <p>
-        Marca los productos que llevas y ajusta las unidades antes de revisar el
-        ticket.
+        {given
+          ? "Lo marcado pasará al inventario y saldrá de la lista."
+          : "Marca los productos que llevas y ajusta las unidades."}
       </p>
       <form onSubmit={review}>
-        {wanted.map((p) => (
+        {!given && wanted.map((p) => (
           <div className="cart-line" key={p.id}>
             <label className="cart-pick">
               <input

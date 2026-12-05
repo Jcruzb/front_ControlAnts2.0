@@ -1,230 +1,99 @@
 import { useState } from "react";
-import { add, edit } from "./service";
+import { edit } from "./service";
+import HomeIcon from "./HomeIcon";
+import ProductSheet from "./ProductSheet";
+import { locations, productBadges } from "./products";
 
-const locations = {
-  pantry: "Despensa",
-  fridge: "Nevera",
-  freezer: "Congelador",
-};
-const locationOptions = Object.entries(locations).map(([v, name]) => (
-  <option key={v} value={v}>
-    {name}
-  </option>
-));
+const zones = [["", "Todo"], ...Object.entries(locations)];
 
-export default function Pantry({ products, shopping = false, run }) {
-  const [editing, setEditing] = useState(null);
+/** Inventario: qué hay en casa, con aviso de poco stock y caducidad. */
+export default function Pantry({ products, run }) {
   const [zone, setZone] = useState("");
-  const field = shopping ? "wanted" : "stock";
-  const displayed = shopping
-    ? products.filter((p) => p.wanted > 0)
-    : products.filter((p) => !zone || zone === p.location);
-  async function submit(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
-    const name = values.name.trim();
-    const existing = products.find(
-      (p) =>
-        p.name.toLocaleLowerCase() === name.toLocaleLowerCase() &&
-        p.location === values.location,
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState(null); // producto, "new" o null
+  const needle = query.trim().toLocaleLowerCase();
+  const displayed = products
+    .filter((p) => !zone || zone === p.location)
+    .filter((p) => !needle || p.name.toLocaleLowerCase().includes(needle))
+    .sort((a, b) => productBadges(b).length - productBadges(a).length || a.name.localeCompare(b.name));
+  const aisles = [...new Set(products.map((p) => p.aisle).filter(Boolean))];
+
+  function change(p, delta) {
+    const stock = Math.max(0, p.stock + delta);
+    const body = { stock, version: p.version };
+    // Al acabarse vuelve a la lista (si tiene stock mínimo lo calcula el servidor).
+    if (stock === 0 && !p.min_stock) body.wanted = Math.max(1, p.wanted);
+    return run(
+      () => edit("products", p.id, body),
+      stock === 0 ? "Se ha acabado · añadido a la lista" : "",
     );
-    const quantity = Number(values.quantity);
-    const ok = await run(() =>
-      existing
-        ? edit("products", existing.id, {
-            [field]: existing[field] + quantity,
-            version: existing.version,
-          })
-        : add("products", {
-            name,
-            location: values.location,
-            unit: values.unit.trim(),
-            [field]: quantity,
-          }),
-    );
-    if (ok) form.reset();
   }
+
   return (
-    <article>
-      <h2>{shopping ? "Lista de la compra" : "Inventario"}</h2>
-      <form onSubmit={submit} className="home-form">
-        <label>
-          Producto
-          <input name="name" list="known-products" maxLength="100" required />
-        </label>
-        <datalist id="known-products">
-          {[...new Set(products.map((p) => p.name))].map((n) => (
-            <option key={n}>{n}</option>
+    <>
+      <div className="between">
+        <div className="segmented" role="group" aria-label="Ubicación">
+          {zones.map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={value === zone} onClick={() => setZone(value)}>
+              {label}
+            </button>
           ))}
-        </datalist>
-        <label>
-          Cantidad a añadir
-          <input
-            name="quantity"
-            type="number"
-            defaultValue="1"
-            min="1"
-            max="1000000"
-            required
-          />
-        </label>
-        <label>
-          Unidad para producto nuevo
-          <input name="unit" defaultValue="unidades" maxLength="20" required />
-        </label>
-        <label>
-          Ubicación
-          <select aria-label="Ubicación" name="location">
-            {locationOptions}
-          </select>
-        </label>
-        <button>Añadir {shopping ? "a la lista" : "al inventario"}</button>
-      </form>
-      {!shopping && (
-        <div className="filters">
-          {[["", "Todo"], ...Object.entries(locations)].map(
-            ([value, label]) => (
-              <button
-                key={value}
-                className={"chip " + (value === zone ? "on" : "")}
-                aria-pressed={value === zone}
-                onClick={() => setZone(value)}
-              >
-                {label}
-              </button>
-            ),
-          )}
+        </div>
+        <button type="button" className="btn" onClick={() => setEditing("new")}>
+          <HomeIcon name="plus" />
+          Producto
+        </button>
+      </div>
+      <input
+        type="search"
+        aria-label="Buscar en el inventario"
+        placeholder="Buscar"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {!displayed.length && (
+        <div className="list">
+          <p className="empty">
+            {products.length ? "No hay productos en esta vista." : "Aún no hay productos en el inventario."}
+          </p>
         </div>
       )}
-      {!displayed.length && (
-        <p>
-          {shopping
-            ? "La lista está vacía."
-            : "No hay productos en esta vista."}
-        </p>
-      )}
-      <ul>
+      <ul className="list">
         {displayed.map((p) => (
-          <li key={p.id}>
-            <div>
+          <li className="row" key={p.id}>
+            <button type="button" className="row-main" onClick={() => setEditing(p)}>
               <strong>{p.name}</strong>
               <small>
-                {locations[p.location]} · {p.stock} {p.unit} en casa ·{" "}
-                {p.wanted} por comprar
+                {[locations[p.location], p.unit !== "unidades" && p.unit, p.wanted > 0 && p.wanted + " en la lista"]
+                  .filter(Boolean)
+                  .join(" · ")}
               </small>
-            </div>
-            <div className="home-actions">
-              <button
-                onClick={() => setEditing(editing === p.id ? null : p.id)}
-              >
-                Editar
+              {productBadges(p).map(([tone, text]) => (
+                <span key={text} className={"pill " + tone} style={{ marginTop: 4, marginRight: 4 }}>
+                  {text}
+                </span>
+              ))}
+            </button>
+            <span className="stepper">
+              <button type="button" aria-label={"Una menos de " + p.name} disabled={p.stock === 0} onClick={() => change(p, -1)}>
+                −
               </button>
-              {!shopping && (
-                <button
-                  onClick={() =>
-                    run(() =>
-                      edit("products", p.id, {
-                        stock: 0,
-                        wanted: Math.max(1, p.wanted),
-                        version: p.version,
-                      }),
-                    )
-                  }
-                >
-                  Se ha acabado
-                </button>
-              )}
-              {shopping && (
-                <button
-                  onClick={() =>
-                    run(() =>
-                      edit("products", p.id, { wanted: 0, version: p.version }),
-                    )
-                  }
-                >
-                  Quitar de la lista
-                </button>
-              )}
-            </div>
-            {editing === p.id && (
-              <form
-                className="home-form"
-                key={p.version}
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const v = Object.fromEntries(new FormData(e.currentTarget));
-                  if (
-                    await run(() =>
-                      edit("products", p.id, {
-                        name: v.name,
-                        unit: v.unit,
-                        location: v.location,
-                        stock: Number(v.stock),
-                        wanted: Number(v.wanted),
-                        version: p.version,
-                      }),
-                    )
-                  )
-                    setEditing(null);
-                }}
-              >
-                <label>
-                  Nombre
-                  <input
-                    name="name"
-                    defaultValue={p.name}
-                    required
-                    maxLength="100"
-                  />
-                </label>
-                <label>
-                  Unidad
-                  <input
-                    name="unit"
-                    defaultValue={p.unit}
-                    required
-                    maxLength="20"
-                  />
-                </label>
-                <label>
-                  Ubicación
-                  <select
-                    aria-label="Ubicación"
-                    name="location"
-                    defaultValue={p.location}
-                  >
-                    {locationOptions}
-                  </select>
-                </label>
-                <label>
-                  En casa
-                  <input
-                    name="stock"
-                    type="number"
-                    defaultValue={p.stock}
-                    min="0"
-                    max="1000000"
-                    required
-                  />
-                </label>
-                <label>
-                  Por comprar
-                  <input
-                    name="wanted"
-                    type="number"
-                    defaultValue={p.wanted}
-                    min="0"
-                    max="1000000"
-                    required
-                  />
-                </label>
-                <button>Guardar producto</button>
-              </form>
-            )}
+              <output aria-label={"Existencias de " + p.name}>{p.stock}</output>
+              <button type="button" aria-label={"Una más de " + p.name} onClick={() => change(p, 1)}>
+                +
+              </button>
+            </span>
           </li>
         ))}
       </ul>
-    </article>
+      {editing && (
+        <ProductSheet
+          product={editing === "new" ? null : products.find((p) => p.id === editing.id) || editing}
+          aisles={aisles}
+          run={run}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </>
   );
 }

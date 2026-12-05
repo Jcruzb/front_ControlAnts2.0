@@ -1,3 +1,4 @@
+import { confirmDialog } from "../components/confirmDialog";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { getUnrepresentedIncomes } from "../utils/incomePlans";
 import { Link } from "react-router-dom";
@@ -780,7 +781,7 @@ export default function Budget() {
     const label = getBudgetItemLabel(item, type);
     const confirmMessage = `¿Revertir el pago total de "${label}"? Se eliminará el registro de gasto creado por esta acción.`;
 
-    if (!window.confirm(confirmMessage)) {
+    if (!(await confirmDialog(confirmMessage, { danger: true, confirmLabel: "Revertir" }))) {
       return;
     }
 
@@ -931,9 +932,8 @@ export default function Budget() {
 
   async function handleDeleteBudgetPayment(payment) {
     if (
-      !window.confirm(
-        `¿Eliminar ${payment?.description || "este pago"}? Esta acción no se puede deshacer.`
-      )
+      !(await confirmDialog(
+        `¿Eliminar ${payment?.description || "este pago"}? Esta acción no se puede deshacer.`, { danger: true }))
     ) {
       return;
     }
@@ -1447,7 +1447,7 @@ export default function Budget() {
     const planId = item?.plan_id;
     if (!planId) return;
 
-    if (!window.confirm("¿Eliminar este salario recurrente?")) return;
+    if (!(await confirmDialog("¿Eliminar este salario recurrente?", { danger: true }))) return;
 
     try {
       setIncomePlanMonthError(null);

@@ -118,7 +118,20 @@ Carga solo la skill que aplique a la tarea:
   planned amount, paid amount and signed difference. Reopening restores the
   backend-calculated pending amount.
 
+## Marco y navegación
+
+- `src/app/AppShell.jsx` es el único marco de la app privada: barra lateral en escritorio, pestañas (Inicio, Compra, Tareas, Dinero, Más) en móvil. `Navbar` y `HomeShell` ya no existen.
+- Hogar (`/household?section=…`) pinta su contenido con el sistema `.hui` de `src/household/home-theme.css` (claro/oscuro). Las páginas de finanzas se montan con `<AppShell finance>` dentro de `.tw-zone` y siguen en Tailwind, siempre en oscuro.
+- Confirmaciones: `confirmDialog()` de `src/components/confirmDialog.js`, nunca `window.confirm`.
+- Hogar funciona sin red en lectura: `src/household/offline.js` guarda la última copia de cada sección, `public/sw.js` cachea el armazón (nunca `/api/`) y `Household.jsx` refresca cada 30 s.
+- Añadir rápido (`QuickAdd.jsx`) envía texto libre a `POST /api/household/command/` («Apunta …», «Tarea …»). Cambios en ese vocabulario son transversales con el backend (`household/commands.py`).
+- Comprobación visual sin instalar dependencias: ver `docs/PREVIEW_HOGAR.md`.
+
 ## Deuda conocida
+
+- Las páginas de finanzas no tienen tema claro: `AppShell` fuerza el tono oscuro en ellas.
+- Los avisos en el dispositivo solo saltan con la app abierta; con la app cerrada llegan por Telegram (no hay Web Push).
+- Las colecciones de Guardados siguen fijas en el código (`Saved.jsx` y `household/saved.py`).
 
 - `Budget.jsx` concentra demasiada responsabilidad.
 - Normalización de categorías aparece en varias pantallas; preferir helpers compartidos.

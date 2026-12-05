@@ -16,16 +16,17 @@ test("los pagos de planes nuevos envían el vínculo explícito al backend", asy
 });
 
 test("la interfaz oculta mutaciones de configuración a miembros", async () => {
-  const [categories, recurring, navbar, incomePlans] = await Promise.all([
+  const [categories, recurring, shell, incomePlans] = await Promise.all([
     source("pages/Categories.jsx"),
     source("pages/RecurringPayments.jsx"),
-    source("components/Navbar.jsx"),
+    source("app/AppShell.jsx"),
     source("components/IncomePlanMonthItem.jsx"),
   ]);
 
   assert.match(categories, /profile\?\.role === "admin"/);
   assert.match(recurring, /profile\?\.role === "admin"/);
-  assert.match(navbar, /role === "admin"/);
+  // El marco común solo navega: no ofrece accesos de configuración a nadie.
+  assert.doesNotMatch(shell, /AddCategoryModal|api\.(post|put|patch|delete)/);
   assert.match(incomePlans, /canManage/);
 });
 

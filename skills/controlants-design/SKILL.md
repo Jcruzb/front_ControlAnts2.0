@@ -7,9 +7,33 @@ description: Use this skill for ControlAnts frontend tasks involving UI/UX, resp
 
 ## Intent
 
-Keep ControlAnts visually consistent, dark, mobile-first, and free of horizontal overflow. Use this when changing layout, visual hierarchy, cards, tooltips, modals, filters, branding, or responsive behavior.
+Keep ControlAnts visually consistent, Apple-style, mobile-first, and free of horizontal overflow. Use this when changing layout, visual hierarchy, cards, tooltips, modals, filters, branding, or responsive behavior.
 
-## Palette
+## One shell, two styling zones
+
+- `src/app/AppShell.jsx` frames every private page: sidebar on desktop, tab bar (Inicio, Compra, Tareas, Dinero, Más) under 900px. Do not add another navbar.
+- **Hogar** uses the `.hui` system in `src/household/home-theme.css` (plain CSS under `@scope (.hui)`, light and dark through `data-tone` on `.app-shell`). New household UI must use it, not Tailwind.
+- **Finanzas** pages render inside `.tw-zone` with Tailwind and the dark palette below. `AppShell finance` forces the dark tone there until those pages get a light theme.
+- Element styles of `.hui` must never leak into `.tw-zone`: keep new global-looking rules inside the `@scope`.
+
+## Hogar tokens (`.app-shell`)
+
+- Surfaces: `--bg`, `--surface`, `--surface-2`, `--surface-3`; text: `--ink`, `--muted`, `--faint`; hairline: `--line`.
+- Accent `--accent` (#007aff light / #0a84ff dark), `--accent-ink` for text links, `--on-accent` for text on accent.
+- States: `--green`, `--orange`, `--red`, `--purple`, each with a `-soft` background. Never hardcode hex colors in components.
+- Font: system stack (`-apple-system`, SF Pro). Titles bold with tight tracking; no serif.
+
+## Hogar components
+
+- Grouped lists: `ul.list > li.row` with `.check` (round tick), `.row-main` (opens the edit sheet) and `.stepper` (− n +).
+- Quick add: `QuickAdd.jsx` (single field + dictation). Prefer it over multi-field forms; details go in a `Sheet`.
+- Filters: `.segmented` with `aria-pressed`, never a `<select>`.
+- Buttons: `.btn` (primary), `.ghost`, `.btn.danger`, `.icon-btn`; pills: `.pill` + `.ok/.warn/.bad/.info`.
+- Dialogs: `Sheet.jsx` (bottom sheet on mobile). Confirmations: `confirmDialog()`; never `window.confirm`.
+- Feedback: success as `.toast`, errors as `[role=alert]`, loading as `.skeleton`, offline as `.banner`.
+- Minimum touch target 44px; every icon-only button needs `aria-label`.
+
+## Finanzas palette (Tailwind, dark)
 
 Base:
 
@@ -89,4 +113,4 @@ For UI changes, run:
 - `npm run lint`
 - `npm run build`
 
-Manually reason through 320px, 390px, 768px, and desktop widths.
+Manually reason through 320px, 390px, 768px, and desktop widths. For Hogar screens, render them with sample data as described in `docs/PREVIEW_HOGAR.md` and check light and dark.

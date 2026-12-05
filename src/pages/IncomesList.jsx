@@ -1,3 +1,4 @@
+import { confirmDialog } from "../components/confirmDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api, {
   getApiErrorMessage,
@@ -444,7 +445,7 @@ export default function IncomesList() {
       income.description || getIncomeCategoryName(income) || "este ingreso";
 
     if (
-      !window.confirm(`¿Eliminar ${incomeLabel}? Esta acción no se puede deshacer.`)
+      !(await confirmDialog(`¿Eliminar ${incomeLabel}? Esta acción no se puede deshacer.`, { danger: true }))
     ) {
       return;
     }

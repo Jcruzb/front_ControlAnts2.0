@@ -1,6 +1,11 @@
 import { Link } from "react-router-dom";
+import { add, edit } from "./service";
 import HomeIcon from "./HomeIcon";
+import QuickAdd from "./QuickAdd";
 import { getPayerDisplayName } from "../utils/payers";
+import { productBadges } from "./products";
+import { agendaGroup, whenLabel } from "./taskDates";
+
 const money = new Intl.NumberFormat("es-ES", {
   style: "currency",
   currency: "EUR",
@@ -10,11 +15,14 @@ const total = (rows) =>
     rows.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0) /
       100,
   );
-const locations = {
-  pantry: "Despensa",
-  fridge: "Nevera",
-  freezer: "Congelador",
+const shortDate = (value) => {
+  const [y, m, d] = String(value).slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("es-ES", {
+    day: "numeric",
+    month: "short",
+  });
 };
+
 function Panel({ title, action, children }) {
   return (
     <article className="panel">
@@ -31,12 +39,24 @@ function Row({ title, detail, end }) {
     <div className="row">
       <div className="text">
         <strong>{title}</strong>
-        <small>{detail}</small>
+        {detail && <small>{detail}</small>}
       </div>
       {end}
     </div>
   );
 }
+
+const moneyLinks = [
+  ["Gastos", "/household?section=dinero&action=gasto", "Añadir gasto"],
+  ["Gastos", "/expenses", "Todos los gastos"],
+  ["Presupuesto", "/budget", "Presupuesto"],
+  ["Ingresos", "/incomes", "Ingresos"],
+  ["Gastos fijos", "/recurring", "Gastos fijos"],
+  ["Financiaciones", "/financing", "Financiaciones"],
+  ["Dashboard", "/dashboard", "Dashboard"],
+  ["Categorías", "/categories", "Categorías"],
+];
+
 export function MoneyOverview({ expenses, categories: available }) {
   const categories = new Map();
   expenses.forEach((e) => {
@@ -51,23 +71,21 @@ export function MoneyOverview({ expenses, categories: available }) {
     <>
       <div className="hero">
         <div>
-          <div className="k">Gastos registrados este mes</div>
+          <div className="k">Gastado este mes</div>
           <h2>{total(expenses)}</h2>
-          <p>{expenses.length} movimientos</p>
+          <p>
+            {expenses.length} {expenses.length === 1 ? "movimiento" : "movimientos"}
+          </p>
         </div>
+        <Link className="btn" to="/household?section=dinero&action=gasto">
+          <HomeIcon name="plus" />
+          Gasto
+        </Link>
       </div>
       <div className="finance-links">
-        {Object.entries({
-          "/household?section=dinero&action=gasto": "Añadir gasto",
-          "/expenses": "Todos los gastos",
-          "/budget": "Presupuesto",
-          "/incomes": "Ingresos",
-          "/recurring": "Gastos fijos",
-          "/financing": "Financiaciones",
-          "/dashboard": "Dashboard",
-          "/categories": "Categorías",
-        }).map(([url, label]) => (
+        {moneyLinks.slice(1).map(([icon, url, label]) => (
           <Link key={url} to={url}>
+            <HomeIcon name={icon} />
             {label}
           </Link>
         ))}
@@ -82,12 +100,12 @@ export function MoneyOverview({ expenses, categories: available }) {
                 key={e.id}
                 title={e.description || "Gasto"}
                 detail={[
-                  e.date,
+                  shortDate(e.date),
                   e.payer_detail && getPayerDisplayName(e.payer_detail),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
-                end={<b>{money.format(e.amount)}</b>}
+                end={<b className="money">{money.format(e.amount)}</b>}
               />
             ))}
           {!expenses.length && (
@@ -99,8 +117,8 @@ export function MoneyOverview({ expenses, categories: available }) {
             <Row
               key={name}
               title={name}
-              detail={items.length + " movimientos"}
-              end={<b>{total(items)}</b>}
+              detail={items.length + (items.length === 1 ? " movimiento" : " movimientos")}
+              end={<b className="money">{total(items)}</b>}
             />
           ))}
           {!expenses.length && (
@@ -113,62 +131,50 @@ export function MoneyOverview({ expenses, categories: available }) {
     </>
   );
 }
-export default function HomeOverview({ data, open }) {
-  const now = new Date(),
-    tasks = data.tasks.filter((t) => t.state !== "done"),
-    wanted = data.products.filter((p) => p.wanted > 0);
-  const next = tasks
-    .filter((t) => new Date(t.remind_at) > now)
-    .sort((a, b) => new Date(a.remind_at) - new Date(b.remind_at))[0];
-  const date = next ? new Date(next.remind_at) : now;
+
+/** «Hoy»: lo que toca hacer, lo que falta en casa y cómo va el mes. */
+export default function HomeOverview({ data, open, user, run }) {
+  const tasks = data.tasks.filter((t) => t.state !== "done");
+  const wanted = data.products.filter((p) => p.wanted > 0);
+  const due = tasks
+    .filter((t) => ["Atrasadas", "Hoy"].includes(agendaGroup(t)))
+    .sort((a, b) => a.remind_at.localeCompare(b.remind_at));
+  const mine = tasks.filter(
+    (t) => t.assignee === user?.id && !due.includes(t),
+  );
+  const today = [...due, ...mine].slice(0, 6);
+  const attention = data.products
+    .map((p) => [p, productBadges(p)])
+    .filter(([, badges]) => badges.length)
+    .slice(0, 5);
   const stats = [
-    ["Compra", wanted.length, "productos pendientes", "mint"],
-    ["Tareas", tasks.length, "tareas abiertas", "peach"],
-    [
-      "Inventario",
-      data.products.filter((p) => p.stock > 0).length,
-      "productos en casa",
-      "sky",
-    ],
-    ["Dinero", total(data.expenses), "gastos del mes", "lilac"],
+    ["Compra", wanted.length, "por comprar", "mint"],
+    ["Tareas", tasks.length, "pendientes", "peach"],
+    ["Inventario", data.products.filter((p) => p.stock > 0).length, "en casa", "sky"],
+    ["Dinero", total(data.expenses), "este mes", "lilac"],
   ];
+  const name = (id) =>
+    data.members.find((m) => m.id === id)?.display_name || "Sin asignar";
+
   return (
     <>
-      <div className="hero">
-        <div>
-          <div className="k">
-            {next
-              ? "Próximo aviso · " +
-                date.toLocaleTimeString("es-ES", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })
-              : "Agenda del hogar"}
-          </div>
-          <h2>{next?.title || "Sin avisos programados"}</h2>
-          <p>
-            {next
-              ? date.toLocaleDateString("es-ES", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                })
-              : "Puedes programar un recordatorio desde Tareas."}
-          </p>
-        </div>
-        <div className="cal">
-          <b>{date.toLocaleString("es-ES", { month: "long" }).toUpperCase()}</b>
-          <span>{date.getDate()}</span>
-        </div>
-      </div>
+      <QuickAdd
+        label="Mensaje para Nilo"
+        placeholder="Apunta leche · Recuérdame mañana a las 9…"
+        button="Enviar"
+        maxLength={500}
+        onSubmit={(message) =>
+          run(async () => (await add("command", { message })).reply)
+        }
+      />
       <div className="cards">
-        {stats.map(([name, value, label, color]) => (
-          <button className="stat" key={name} onClick={() => open(name)}>
+        {stats.map(([section, value, label, color]) => (
+          <button className="stat" key={section} onClick={() => open(section)}>
             <span className="between">
               <span className={"ico " + color}>
-                <HomeIcon name={name} />
+                <HomeIcon name={section} />
               </span>
-              {name}
+              {section}
             </span>
             <span className="display">{value}</span>
             <small>{label}</small>
@@ -177,53 +183,79 @@ export default function HomeOverview({ data, open }) {
       </div>
       <div className="columns">
         <Panel
-          title="Tareas del hogar"
+          title="Para hoy"
           action={
             <button className="link" onClick={() => open("Tareas")}>
-              Ver tareas →
+              Todas
             </button>
           }
         >
-          {tasks.slice(0, 4).map((t) => (
-            <Row
-              key={t.id}
-              title={t.title}
-              detail={
-                data.members.find((m) => m.id === t.assignee)?.display_name ||
-                "Sin asignar"
-              }
-              end={
-                <span className="pill">
-                  {t.state === "waiting"
-                    ? "En espera"
-                    : t.accepted_at
-                      ? "Aceptada"
-                      : "Pendiente"}
-                </span>
-              }
-            />
+          {today.map((t) => (
+            <div className="row" key={t.id}>
+              <button
+                type="button"
+                className="check"
+                aria-pressed="false"
+                aria-label={"Marcar como hecha: " + t.title}
+                onClick={() => run(() => edit("tasks", t.id, { state: "done" }), "Hecha")}
+              >
+                <i>
+                  <HomeIcon name="tick" />
+                </i>
+              </button>
+              <div className="text">
+                <strong>{t.title}</strong>
+                <small>
+                  {[name(t.assignee), t.remind_at && whenLabel(t.remind_at)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              </div>
+              {agendaGroup(t) === "Atrasadas" && <span className="pill bad">Atrasada</span>}
+            </div>
           ))}
-          {!tasks.length && <p className="empty">Todo al día.</p>}
+          {!today.length && <p className="empty">Nada pendiente para hoy.</p>}
         </Panel>
         <Panel
-          title="Lista de compra"
+          title="Lista de la compra"
           action={
             <button className="link" onClick={() => open("Compra")}>
-              Abrir →
+              Abrir
             </button>
           }
         >
-          {wanted.slice(0, 4).map((p) => (
-            <Row
-              key={p.id}
-              title={p.name}
-              detail={locations[p.location]}
-              end={<b>× {p.wanted}</b>}
-            />
+          {wanted.slice(0, 6).map((p) => (
+            <Row key={p.id} title={p.name} end={<span className="pill">× {p.wanted}</span>} />
           ))}
+          {wanted.length > 6 && (
+            <p className="hint spaced">y {wanted.length - 6} más</p>
+          )}
           {!wanted.length && <p className="empty">La lista está vacía.</p>}
         </Panel>
       </div>
+      {attention.length > 0 && (
+        <Panel
+          title="Revisar en casa"
+          action={
+            <button className="link" onClick={() => open("Inventario")}>
+              Inventario
+            </button>
+          }
+        >
+          {attention.map(([p, badges]) => (
+            <Row
+              key={p.id}
+              title={p.name}
+              detail={p.stock + " " + p.unit}
+              end={badges.map(([tone, text]) => (
+                <span key={text} className={"pill " + tone}>
+                  {text}
+                </span>
+              ))}
+            />
+          ))}
+        </Panel>
+      )}
     </>
   );
 }

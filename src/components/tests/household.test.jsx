@@ -4,7 +4,11 @@ import Checkout from "../../household/Checkout";
 import Tasks from "../../household/Tasks";
 import { add } from "../../household/service";
 
-vi.mock("../../household/service", () => ({ add: vi.fn(), edit: vi.fn() }));
+vi.mock("../../household/service", () => ({
+  add: vi.fn(),
+  edit: vi.fn(),
+  remove: vi.fn(),
+}));
 const products = [
   {
     id: 5,
@@ -74,9 +78,7 @@ it("shows only the current member's open tasks under Mis tareas", () => {
       run={run}
     />,
   );
-  fireEvent.change(screen.getByLabelText("Mostrar"), {
-    target: { value: "mine" },
-  });
+  fireEvent.click(screen.getByRole("button", { name: "Mías" }));
   expect(screen.getByText("Puerta del ascensor")).toBeInTheDocument();
   expect(screen.queryByText("Montar la cama")).not.toBeInTheDocument();
   expect(screen.queryByText("Factura revisada")).not.toBeInTheDocument();

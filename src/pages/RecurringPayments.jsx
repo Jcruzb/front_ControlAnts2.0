@@ -1,3 +1,4 @@
+import { confirmDialog } from "../components/confirmDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import recurringPaymentsService from "../services/recurringPaymentsService";
 import RecurringPaymentItem from "../components/RecurringPaymentItem";
@@ -262,7 +263,7 @@ export default function RecurringPayments() {
   };
 
   const handleDeactivate = async (id) => {
-    if (!confirm("¿Desactivar este gasto fijo?")) return;
+    if (!(await confirmDialog("¿Desactivar este gasto fijo?", { danger: true, confirmLabel: "Desactivar" }))) return;
 
     try {
       setError(null);
@@ -427,9 +428,8 @@ export default function RecurringPayments() {
 
   async function handleDeletePayment(payment) {
     if (
-      !window.confirm(
-        `¿Eliminar ${payment?.description || "este pago"}? Esta acción no se puede deshacer.`
-      )
+      !(await confirmDialog(
+        `¿Eliminar ${payment?.description || "este pago"}? Esta acción no se puede deshacer.`, { danger: true }))
     ) {
       return;
     }

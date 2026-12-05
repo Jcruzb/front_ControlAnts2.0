@@ -1,13 +1,19 @@
 {
   "name": "ControlAnts 2.0",
   "short_name": "ControlAnts",
-  "description": "Control de gastos familiar",
-  "start_url": "/",
+  "description": "La casa y el dinero de la familia en un solo sitio",
+  "lang": "es",
+  "start_url": "/household",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#06070a",
   "theme_color": "#06070a",
+  "shortcuts": [
+    { "name": "Lista de la compra", "url": "/household?section=compra" },
+    { "name": "Tareas", "url": "/household?section=tareas" },
+    { "name": "Añadir gasto", "url": "/expenses/new" }
+  ],
   "icons": [
     {
       "src": "/icon-192.png",

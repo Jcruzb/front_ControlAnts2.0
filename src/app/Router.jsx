@@ -2,6 +2,7 @@ import Financing from "../pages/Financing";
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppLayout from './AppLayout'
+import AppShell from './AppShell'
 import Dashboard from '../pages/Dashboard'
 import AddExpense from '../pages/AddExpense'
 import ExpensesList from '../pages/ExpensesList'
@@ -20,7 +21,7 @@ const NiloLab = lazy(() => import('../pages/NiloLab'))
 
 function AuthLoadingScreen() {
   return (
-    <AppLayout showNavbar={false}>
+    <AppLayout>
       <div className="flex min-h-[60vh] items-center justify-center text-sm text-slate-500">
         Comprobando sesión...
       </div>
@@ -40,7 +41,8 @@ function PrivateRoute({ children }) {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
 
-  return location.pathname === "/household" ? children : <AppLayout>{children}</AppLayout>
+  // Hogar monta el marco con su propio título; el resto comparte el mismo marco.
+  return location.pathname === "/household" ? children : <AppShell finance>{children}</AppShell>
 }
 
 function PublicOnlyRoute({ children }) {
@@ -56,7 +58,7 @@ function PublicOnlyRoute({ children }) {
     return <Navigate to={from ? {pathname:from.pathname, search:from.search, hash:from.hash} : "/"} replace />
   }
 
-  return <AppLayout showNavbar={false}>{children}</AppLayout>
+  return <AppLayout>{children}</AppLayout>
 }
 
 function Router() {

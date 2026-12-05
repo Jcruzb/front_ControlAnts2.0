@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import api, {
   getApiErrorMessage,
   unwrapCollectionResponse,
 } from "../services/api";
 import { getFamilyMembers } from "../services/familyMembers";
+import { getCategories } from "../services/categories";
+import AppShell from "../app/AppShell";
 import { list } from "./service";
+import { readCache, writeCache } from "./offline";
+import { useDueReminders } from "./reminders";
 import Saved from "./Saved";
 import Pantry from "./Pantry";
+import ShoppingList from "./ShoppingList";
 import Tasks from "./Tasks";
 import Watchlist from "./Watchlist";
 import HouseholdAssistant from "./HouseholdAssistant";
-import Checkout from "./Checkout";
-import { getCategories } from "../services/categories";
 import HomeExpense from "./HomeExpense";
-import HomeShell from "./HomeShell";
 import HomeOverview, { MoneyOverview } from "./HomeOverview";
-import { useSearchParams } from "react-router-dom";
 
 const sections = {
   inicio: "Inicio",
@@ -25,9 +27,28 @@ const sections = {
   tareas: "Tareas",
   guardados: "Guardados",
   ocio: "Ocio",
-  nilo: "Nilo y Telegram",
+  nilo: "Nilo",
   dinero: "Dinero",
 };
+const titles = {
+  Inicio: "Hoy",
+  Compra: "Compra",
+  Tareas: "Tareas",
+  Inventario: "Inventario",
+  Guardados: "Guardados",
+  Ocio: "Qué ver",
+  Nilo: "Nilo",
+  Dinero: "Dinero",
+};
+const captions = {
+  Compra: "Lista compartida",
+  Tareas: "Tareas y avisos",
+  Inventario: "Lo que hay en casa",
+  Guardados: "Colecciones del hogar",
+  Ocio: "Para otro momento",
+  Nilo: "Asistente del hogar",
+};
+const REFRESH_MS = 30000;
 
 export default function Household() {
   const { family, user } = useAuth();
@@ -35,120 +56,152 @@ export default function Household() {
   return <Workspace key={scope} scope={scope} user={user} />;
 }
 
+async function load(section) {
+  switch (section) {
+    case "Inicio":
+    case "Dinero": {
+      const date = new Date();
+      const expenses = api
+        .get("/expenses/", {
+          params: { year: date.getFullYear(), month: date.getMonth() + 1 },
+        })
+        .then(unwrapCollectionResponse);
+      if (section === "Dinero") {
+        const [rows, categories, members] = await Promise.all([
+          expenses,
+          getCategories(),
+          getFamilyMembers(),
+        ]);
+        return { expenses: rows, categories, members };
+      }
+      const [products, tasks, members, rows] = await Promise.all([
+        list("products"),
+        list("tasks"),
+        getFamilyMembers(),
+        expenses,
+      ]);
+      return { products, tasks, members, expenses: rows };
+    }
+    case "Compra": {
+      const [products, members] = await Promise.all([
+        list("products"),
+        getFamilyMembers(),
+      ]);
+      return { products, members };
+    }
+    case "Tareas": {
+      const [products, tasks, members] = await Promise.all([
+        list("products"),
+        list("tasks"),
+        getFamilyMembers(),
+      ]);
+      return { products, tasks, members };
+    }
+    case "Guardados": {
+      const [items, device] = await Promise.all([
+        list("saved"),
+        list("reader-devices"),
+      ]);
+      return { items, connected: device.connected };
+    }
+    case "Ocio":
+      return { watchlist: await list("watchlist") };
+    case "Nilo":
+      return { telegram: await list("telegram") };
+    default:
+      return { products: await list("products") };
+  }
+}
+
 function Workspace({ scope, user }) {
   const [params, setParams] = useSearchParams();
-  const section = sections[params.get("section")] || "Inicio";
-  function open(name) {
-    setError("");
-    setNotice("");
+  const slug = sections[params.get("section")] ? params.get("section") : "inicio";
+  const section = sections[slug];
+  const open = (name) =>
     setParams({
       section: Object.keys(sections).find((key) => sections[key] === name),
     });
-  }
   const [data, setData] = useState(null);
-  const [error, setError] = useState("");
+  // Los mensajes pertenecen a la sección en la que nacieron.
+  const [flash, setFlash] = useState({ section: null, error: "", notice: "" });
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
   const pending = useRef(false);
   const latest = useRef(0);
+  const error = flash.section === section ? flash.error : "";
+  const notice = flash.section === section ? flash.notice : "";
+  const say = useCallback(
+    (values) => setFlash({ section, error: "", notice: "", ...values }),
+    [section],
+  );
 
   const refresh = useCallback(async () => {
     const version = ++latest.current;
-    let result;
-    switch (section) {
-      case "Inicio":
-      case "Dinero": {
-        const date = new Date();
-        const expenses = api
-          .get("/expenses/", {
-            params: { year: date.getFullYear(), month: date.getMonth() + 1 },
-          })
-          .then(unwrapCollectionResponse);
-        if (section === "Dinero") {
-          const [rows, categories, members] = await Promise.all([
-            expenses,
-            getCategories(),
-            getFamilyMembers(),
-          ]);
-          result = { expenses: rows, categories, members };
-          break;
-        }
-        const [products, tasks, members, rows] = await Promise.all([
-          list("products"),
-          list("tasks"),
-          getFamilyMembers(),
-          expenses,
-        ]);
-        result = { products, tasks, members, expenses: rows };
-        break;
-      }
-      case "Compra":
-        result = {
-          products: await list("products"),
-          members: await getFamilyMembers(),
-        };
-        break;
-      case "Tareas": {
-        const [products, tasks, members] = await Promise.all([
-          list("products"),
-          list("tasks"),
-          getFamilyMembers(),
-        ]);
-        result = { products, tasks, members };
-        break;
-      }
-      case "Guardados": {
-        const [items, device] = await Promise.all([
-          list("saved"),
-          list("reader-devices"),
-        ]);
-        result = { items, connected: device.connected };
-        break;
-      }
-      case "Ocio":
-        result = { watchlist: await list("watchlist") };
-        break;
-      case "Nilo y Telegram":
-        result = { telegram: await list("telegram") };
-        break;
-      default:
-        result = { products: await list("products") };
+    try {
+      const result = await load(section);
+      if (version !== latest.current) return;
+      writeCache(scope, section, result);
+      setData({ section, ...result });
+    } catch (err) {
+      // Sin red: enseña la última copia guardada en este dispositivo.
+      const cached = !err?.response && readCache(scope, section);
+      if (!cached) throw err;
+      if (version === latest.current)
+        setData({ section, ...cached.data, offlineSince: cached.savedAt });
     }
-    if (version === latest.current) setData({ section, ...result });
-  }, [section]);
+  }, [section, scope]);
 
   useEffect(() => {
     let active = true;
-    const sync = () =>
+    const sync = (quiet) =>
       refresh().catch((err) => {
-        if (active) setError(getApiErrorMessage(err));
+        if (active && !quiet) say({ error: getApiErrorMessage(err) });
       });
-    sync();
-    window.addEventListener("focus", sync);
+    sync(false);
+    const onFocus = () => sync(true);
+    // Otros miembros cambian la lista: refresca solo cada medio minuto.
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible" && !pending.current) sync(true);
+    }, REFRESH_MS);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
     return () => {
       active = false;
-      window.removeEventListener("focus", sync);
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
     };
-  }, [refresh]);
+  }, [refresh, say]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(
+      () => setFlash((current) => ({ ...current, notice: "" })),
+      3500,
+    );
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useDueReminders(data?.section === section ? data.tasks : null);
 
   async function run(action, success = "Guardado") {
     if (pending.current) return false;
     pending.current = true;
     setBusy(true);
-    setError("");
-    setNotice("");
+    say({});
     let saved = false;
     try {
-      await action();
+      const result = await action();
       saved = true;
-      setNotice(success);
+      say({ notice: typeof result === "string" && result ? result : success });
       await refresh();
     } catch (err) {
-      setError(
-        saved
+      say({
+        error: saved
           ? "Se guardó el cambio. Actualiza para ver los últimos datos."
-          : getApiErrorMessage(err),
-      );
+          : err?.response
+            ? getApiErrorMessage(err)
+            : "Sin conexión. Inténtalo de nuevo cuando vuelva la red.",
+      });
       if (err?.response?.status === 409) await refresh().catch(() => {});
     } finally {
       pending.current = false;
@@ -157,82 +210,109 @@ function Workspace({ scope, user }) {
     return saved;
   }
 
+  const ready = data?.section === section;
   return (
-    <HomeShell section={section} open={open} user={user} busy={busy}>
-      {error && (
-        <div role="alert">
-          {error}{" "}
-          <button
-            onClick={() =>
-              refresh()
-                .then(() => setError(""))
-                .catch((err) => setError(getApiErrorMessage(err)))
-            }
-          >
-            Actualizar
-          </button>
-        </div>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      {data?.section !== section && !error && <p>Cargando hogar…</p>}
-      {data?.section === section && (
-        <fieldset
-          disabled={busy}
-          className={
-            "home-content section-" + (params.get("section") || "inicio")
-          }
-        >
-          {section === "Inicio" && <HomeOverview data={data} open={open} />}
-          {section === "Dinero" && params.get("action") === "gasto" && (
-            <HomeExpense
-              categories={data.categories}
-              members={data.members}
-              user={user}
-              run={run}
-              close={() => open("Dinero")}
-            />
-          )}
-          {section === "Dinero" && (
-            <MoneyOverview
-              expenses={data.expenses}
-              categories={data.categories}
-            />
-          )}
-          {section === "Compra" && (
-            <>
-              <Pantry key="buy" shopping products={data.products} run={run} />
-              <Checkout
+    <AppShell
+      title={titles[section]}
+      caption={
+        captions[section] ||
+        new Date().toLocaleDateString(
+          "es-ES",
+          section === "Inicio"
+            ? { weekday: "long", day: "numeric", month: "long" }
+            : { month: "long", year: "numeric" },
+        )
+      }
+    >
+      <div className={"home-content section-" + slug}>
+        {error && (
+          <div role="alert">
+            {error}
+            <button
+              onClick={() =>
+                refresh()
+                  .then(() => say({}))
+                  .catch((err) => say({ error: getApiErrorMessage(err) }))
+              }
+            >
+              Actualizar
+            </button>
+          </div>
+        )}
+        {ready && data.offlineSince && (
+          <p className="banner">
+            Sin conexión · mostrando lo guardado a las{" "}
+            {new Date(data.offlineSince).toLocaleTimeString("es-ES", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+        )}
+        {!ready && !error && (
+          <div className="skeleton" aria-label="Cargando">
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
+        {ready && (
+          <fieldset disabled={busy} className="home-content">
+            {section === "Inicio" && (
+              <HomeOverview data={data} open={open} user={user} run={run} />
+            )}
+            {section === "Dinero" && params.get("action") === "gasto" && (
+              <HomeExpense
+                categories={data.categories}
+                members={data.members}
+                user={user}
+                run={run}
+                close={() => open("Dinero")}
+              />
+            )}
+            {section === "Dinero" && (
+              <MoneyOverview
+                expenses={data.expenses}
+                categories={data.categories}
+              />
+            )}
+            {section === "Compra" && (
+              <ShoppingList
                 products={data.products}
                 members={data.members}
                 user={user}
                 run={run}
                 scope={scope}
               />
-            </>
-          )}
-          {section === "Inventario" && (
-            <Pantry key="stock" products={data.products} run={run} />
-          )}
-          {section === "Tareas" && (
-            <Tasks
-              products={data.products}
-              tasks={data.tasks}
-              members={data.members}
-              user={user}
-              run={run}
-            />
-          )}
-          {section === "Guardados" && (
-            <Saved items={data.items} connected={data.connected} run={run} />
-          )}
-          {section === "Ocio" && (
-            <Watchlist entries={data.watchlist} run={run} />
-          )}
-          {section === "Nilo y Telegram" && (
-            <HouseholdAssistant telegram={data.telegram} run={run} />
-          )}
-        </fieldset>
+            )}
+            {section === "Inventario" && (
+              <Pantry products={data.products} run={run} />
+            )}
+            {section === "Tareas" && (
+              <Tasks
+                products={data.products}
+                tasks={data.tasks}
+                members={data.members}
+                user={user}
+                run={run}
+              />
+            )}
+            {section === "Guardados" && (
+              <Saved items={data.items} connected={data.connected} run={run} />
+            )}
+            {section === "Ocio" && (
+              <Watchlist entries={data.watchlist} run={run} />
+            )}
+            {section === "Nilo" && (
+              <HouseholdAssistant telegram={data.telegram} run={run} />
+            )}
+          </fieldset>
+        )}
+      </div>
+      {notice && (
+        <p className="toast" role="status">
+          {notice}
+        </p>
       )}
-    </HomeShell>
+    </AppShell>
   );
 }

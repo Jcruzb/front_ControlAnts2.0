@@ -1,3 +1,4 @@
+import { confirmDialog } from "../components/confirmDialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
@@ -565,9 +566,8 @@ const ExpensesWorkspace = () => {
     const expenseLabel = expense?.description || "este gasto";
 
     if (
-      !window.confirm(
-        `¿Eliminar ${expenseLabel}? Esta acción no se puede deshacer.`
-      )
+      !(await confirmDialog(
+        `¿Eliminar ${expenseLabel}? Esta acción no se puede deshacer.`, { danger: true }))
     ) {
       return;
     }

@@ -18,4 +18,4 @@ If you are developing a production application, we recommend using TypeScript wi
 
 ## Hogar
 
-La ruta privada `/household` reúne inventario, compras, tareas, ocio y Nilo. Requiere el backend con la migración `household.0001_initial`. Para probar los dos componentes juntos, arranca Django con el entorno habitual y ejecuta `npm ci` y `npm run dev` aquí. Cada sección vive en `src/household/`. Las instrucciones de Telegram están en `docs/household.md` del backend.
+La ruta privada `/household` es el inicio de la app y reúne compra, inventario, tareas, ocio, guardados, dinero y Nilo bajo el mismo marco que las páginas de finanzas. Funciona sin red en lectura y se puede instalar como PWA. Requiere el backend con la migración `household.0005_product_extras_task_repeat_draft_extra`. Para probar los dos componentes juntos, arranca Django con el entorno habitual y ejecuta `npm ci` y `npm run dev` aquí. Cada sección vive en `src/household/`. Las instrucciones de Telegram están en `docs/household.md` del backend.
