@@ -55,7 +55,7 @@ function Row({ title, detail, end, to, label }) {
 
 /** Enlace al detalle de un gasto en su mes (la página de Gastos lo abre). */
 export const expenseDetailUrl = (expense) =>
-  `/expenses?gasto=${encodeURIComponent(expense.id)}&mes=${String(expense.date).slice(0, 7)}`;
+  `/expenses?gasto=${encodeURIComponent(expense.id)}&mes=${expense.period || String(expense.date).slice(0, 7)}`;
 
 const moneyLinks = [
   ["Gastos", "/household?section=dinero&action=gasto", "Añadir gasto"],

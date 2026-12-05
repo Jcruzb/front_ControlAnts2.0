@@ -102,6 +102,14 @@ Carga solo la skill que aplique a la tarea:
 - El rojo se reserva para exceso de presupuesto o balance negativo. Los estados
   `covered` y `completed` son positivos y se muestran en verde.
 
+## Periodo de presupuesto
+
+- El mes puede empezar el día 1 o con la primera nómina (lo decide la familia en Cuenta → «Inicio del mes»; backend: `docs/periods.md`). `year/month` siguen siendo la etiqueta del periodo en todos los contratos.
+- `BudgetMonthProvider` pide `GET /api/period/` y expone `periodWindow` (`starts_on`, `ends_on`, `by_payday`, `estimated`), `periodRange` («24 dic – 23 ene»), `periodSettings`, `refreshPeriod`, y `currentYear/currentMonth` del periodo en curso. La app se abre en ese periodo, no en el mes natural.
+- No calcules límites ni fechas por defecto con el mes natural: usa `usePeriodWindow(year, month)` y `src/utils/period.js` (`dateBounds`, `defaultDateIn`, `isInWindow`). Una nómina (`opens_period`) admite fecha anterior al inicio previsto.
+- Para saber a qué periodo cuenta un gasto usa su campo `period` (`AAAA-MM`), no su fecha.
+- Tras registrar el cobro de una nómina llama a `refreshPeriod()`: puede mover las fechas del periodo.
+
 ## Roles and plan linkage
 
 - `profile.role === "admin"` controls configuration mutations for categories,

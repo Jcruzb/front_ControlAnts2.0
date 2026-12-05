@@ -1,4 +1,5 @@
 import { confirmDialog } from "../components/confirmDialog";
+import { defaultDateIn } from "../utils/period";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { getUnrepresentedIncomes } from "../utils/incomePlans";
 import { Link } from "react-router-dom";
@@ -347,6 +348,8 @@ export default function Budget() {
     month,
     monthLabel,
     monthNames,
+    periodWindow,
+    refreshPeriod,
     resetToCurrentMonth,
     setMonth,
     setYear,
@@ -646,16 +649,7 @@ export default function Budget() {
   }
 
   function getDefaultExpenseDateForCurrentBudget() {
-    const now = new Date();
-    const isCurrentBudgetMonth =
-      now.getFullYear() === year && now.getMonth() + 1 === month;
-
-    if (isCurrentBudgetMonth) {
-      return getTodayLocalDate();
-    }
-
-    const lastDay = new Date(year, month, 0).getDate();
-    return `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+    return defaultDateIn(periodWindow, getTodayLocalDate());
   }
 
   function openQuickPayTotal(item, type) {
@@ -1318,7 +1312,8 @@ export default function Budget() {
       setReceiptLoading(true);
       await recordIncomeReceipt(receivingPlan.plan_id, { ...payload, ...receivingPlan.receiptPeriod });
       setReceivingPlan(null);
-      await refreshIncomeArea();
+      // El cobro de una nómina puede abrir el periodo y mover sus fechas.
+      await Promise.all([refreshIncomeArea(), refreshPeriod()]);
     } catch (err) {
       setReceiptError(getApiErrorMessage(err, "No se pudo registrar el cobro"));
     } finally {
@@ -1375,6 +1370,7 @@ export default function Budget() {
         name: payload.name || "",
         plan_type: payload.planType,
         due_day: dueDay,
+        opens_period: Boolean(payload.opensPeriod),
         active: true,
         start_month: selectedMonthId,
         end_month: payload.planType === "ONE_MONTH" ? selectedMonthId : null,
@@ -1417,6 +1413,7 @@ export default function Budget() {
           name: payload.name || "",
           plan_type: payload.planType,
           due_day: payload.dueDay ? Number(payload.dueDay) : null,
+          opens_period: Boolean(payload.opensPeriod),
           active: true,
           start_month: editingIncomePlan.start_month || selectedMonthId,
           end_month:

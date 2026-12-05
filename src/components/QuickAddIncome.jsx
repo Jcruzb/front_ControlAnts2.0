@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { dateBounds, defaultDateIn } from "../utils/period";
+import { usePeriodWindow } from "../hooks/usePeriodWindow";
 import api, {
   getApiErrorMessage,
 } from "../services/api";
@@ -12,21 +14,6 @@ const MONTH_NAMES = [
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
 ];
 
-function getLastDayOfMonth(year, month) {
-  return new Date(year, month, 0).getDate();
-}
-
-function getDefaultIncomeDate(year, month) {
-  const now = new Date();
-  if (year === now.getFullYear() && month === now.getMonth() + 1) {
-    return getTodayLocalDate();
-  }
-  const lastDay = getLastDayOfMonth(year, month);
-  return `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(
-    2,
-    "0"
-  )}`;
-}
 
 export default function QuickAddIncome({
   year,
@@ -64,18 +51,9 @@ export default function QuickAddIncome({
     [month, year]
   );
 
-  const minDate = useMemo(
-    () => `${year}-${String(month).padStart(2, "0")}-01`,
-    [year, month]
-  );
-
-  const maxDate = useMemo(() => {
-    const last = getLastDayOfMonth(year, month);
-    return `${year}-${String(month).padStart(2, "0")}-${String(last).padStart(
-      2,
-      "0"
-    )}`;
-  }, [year, month]);
+  const periodWindow = usePeriodWindow(year, month);
+  const { min: minDate, max: maxDate } = useMemo(() => dateBounds(periodWindow), [periodWindow]);
+  const getDefaultIncomeDate = () => defaultDateIn(periodWindow, getTodayLocalDate());
 
   const incomeCategories = useMemo(
     () =>

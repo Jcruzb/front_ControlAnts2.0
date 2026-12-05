@@ -1,3 +1,6 @@
+import { useContext } from "react";
+import { BudgetMonthContext } from "../context/budget-month-context";
+
 export default function MonthNavigation({
   year,
   month,
@@ -11,6 +14,8 @@ export default function MonthNavigation({
   yearRange = 5,
   compact = false,
 }) {
+  // Con el modo nómina el periodo no coincide con el mes natural: se enseñan sus fechas.
+  const { periodRange, periodWindow } = useContext(BudgetMonthContext) || {};
   return (
     <div
       className={
@@ -87,6 +92,18 @@ export default function MonthNavigation({
           })}
         </select>
       </div>
+      {periodRange ? (
+        <p
+          className={
+            compact
+              ? "min-w-0 text-xs text-slate-400 sm:col-span-2"
+              : "min-w-0 text-xs text-slate-400"
+          }
+        >
+          {periodRange}
+          {periodWindow?.estimated ? " · inicio previsto, a falta de la nómina" : ""}
+        </p>
+      ) : null}
     </div>
   );
 }

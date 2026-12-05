@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useContext } from "react";
+import { BudgetMonthContext } from "../context/budget-month-context";
 import { getCategories } from "../services/categories";
 import { getApiErrorMessage } from "../services/api";
 
@@ -49,7 +51,10 @@ export default function CreateIncomePlanModal({
     amount: initialData?.planned_amount || "",
     planType: initialData?.plan_type || "ONGOING",
     dueDay: initialData?.due_day || "",
+    opensPeriod: Boolean(initialData?.opens_period),
   });
+  // Solo se pregunta si la familia empieza el mes con la nómina.
+  const paydayMode = useContext(BudgetMonthContext)?.periodSettings?.mode === "payday";
 
   const monthLabel = useMemo(
     () => `${MONTH_NAMES[budgetMonth - 1]} ${budgetYear}`,
@@ -106,6 +111,7 @@ export default function CreateIncomePlanModal({
       amount: form.amount,
       planType: form.planType,
       dueDay: form.dueDay,
+      opensPeriod: form.opensPeriod,
     });
   }
 
@@ -207,6 +213,25 @@ export default function CreateIncomePlanModal({
               />
             </div>
           </div>
+
+          {paydayMode ? (
+            <label className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={form.opensPeriod}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, opensPeriod: event.target.checked }))
+                }
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-slate-200">Es una nómina</span>
+                <span className="mt-1 block text-xs text-slate-400">
+                  Su primer cobro abre el mes del presupuesto.
+                </span>
+              </span>
+            </label>
+          ) : null}
 
           <div>
             <label className="block text-sm font-medium text-slate-200">

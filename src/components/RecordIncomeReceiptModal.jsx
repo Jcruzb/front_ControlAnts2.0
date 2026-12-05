@@ -1,20 +1,8 @@
 import { useMemo, useState } from "react";
 import { getTodayLocalDate } from "../utils/date";
 import { parseAmount } from "../utils/amounts";
-
-function getLastDayOfMonth(year, month) {
-  return new Date(year, month, 0).getDate();
-}
-
-function getDefaultDate(year, month) {
-  const now = new Date();
-  if (year === now.getFullYear() && month === now.getMonth() + 1) {
-    return getTodayLocalDate();
-  }
-
-  const lastDay = getLastDayOfMonth(year, month);
-  return `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-}
+import { dateBounds, defaultDateIn } from "../utils/period";
+import { usePeriodWindow } from "../hooks/usePeriodWindow";
 
 export default function RecordIncomeReceiptModal({
   isOpen,
@@ -26,22 +14,19 @@ export default function RecordIncomeReceiptModal({
   loading = false,
   error = null,
 }) {
-  const minDate = useMemo(
-    () => `${budgetYear}-${String(budgetMonth).padStart(2, "0")}-01`,
-    [budgetMonth, budgetYear]
+  const periodWindow = usePeriodWindow(budgetYear, budgetMonth);
+  // Una nómina puede llegar antes del inicio previsto: es la que abre el periodo.
+  const { min: minDate, max: maxDate } = useMemo(
+    () => dateBounds(periodWindow, { payroll: Boolean(item?.opens_period) }),
+    [periodWindow, item?.opens_period]
   );
-
-  const maxDate = useMemo(() => {
-    const lastDay = getLastDayOfMonth(budgetYear, budgetMonth);
-    return `${budgetYear}-${String(budgetMonth).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-  }, [budgetMonth, budgetYear]);
 
   const resolvedIncome = item?.resolved_income || null;
   const plannedAmount = item?.planned_amount ?? "";
 
   const [form, setForm] = useState(() => ({
     amount: resolvedIncome?.amount ?? plannedAmount ?? "",
-    date: resolvedIncome?.date ?? getDefaultDate(budgetYear, budgetMonth),
+    date: resolvedIncome?.date ?? defaultDateIn(periodWindow, getTodayLocalDate()),
     description: resolvedIncome?.description ?? item?.description ?? "",
   }));
   const [amountError, setAmountError] = useState(null);

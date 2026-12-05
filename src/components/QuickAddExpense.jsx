@@ -1,6 +1,8 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 import { useState } from "react";
-import { getRelativeLocalDate, getTodayLocalDate } from "../utils/date";
+import { formatLocalDate, getRelativeLocalDate, getTodayLocalDate } from "../utils/date";
+import { dateBounds, isInWindow } from "../utils/period";
+import { usePeriodWindow } from "../hooks/usePeriodWindow";
 import PayerSelect from "./PayerSelect";
 import { parseAmount } from "../utils/amounts";
 
@@ -14,17 +16,14 @@ export default function QuickAddExpense({
   payers = [],
   payersError = null,
 }) {
+  const periodWindow = usePeriodWindow(budgetYear, budgetMonth);
   if (!isOpen) return null;
 
   const pad2 = (n) => String(n).padStart(2, "0");
+  // El periodo puede no coincidir con el mes natural (modo nómina).
+  const { min: minDate, max: maxDate } = dateBounds(periodWindow);
 
-  // budgetMonth is 1-12
-  const daysInBudgetMonth = new Date(budgetYear, budgetMonth, 0).getDate();
-  const minDate = `${budgetYear}-${pad2(budgetMonth)}-01`;
-  const maxDate = `${budgetYear}-${pad2(budgetMonth)}-${pad2(daysInBudgetMonth)}`;
-
-  const isInBudgetMonth = (d) =>
-    d.getFullYear() === Number(budgetYear) && d.getMonth() + 1 === Number(budgetMonth);
+  const isInBudgetMonth = (d) => isInWindow(periodWindow, formatLocalDate(d));
 
   const today = new Date();
   const yesterday = new Date();

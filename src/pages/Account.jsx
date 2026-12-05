@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
+import PeriodSettingsCard from "../components/PeriodSettingsCard";
 import {
   changePassword,
   getAuthErrorMessage,
@@ -449,6 +450,8 @@ export default function Account() {
             </div>
           </form>
         </article>
+
+        <PeriodSettingsCard canEdit={role === "admin"} />
       </div>
     </section>
   );

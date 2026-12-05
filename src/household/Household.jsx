@@ -60,10 +60,18 @@ async function load(section) {
   switch (section) {
     case "Inicio":
     case "Dinero": {
+      // Periodo en curso: con el modo nómina no es el mes natural.
       const date = new Date();
+      const current = await api
+        .get("/period/")
+        .then((response) => response.data.current)
+        .catch(() => null);
       const expenses = api
         .get("/expenses/", {
-          params: { year: date.getFullYear(), month: date.getMonth() + 1 },
+          params: {
+            year: current?.year ?? date.getFullYear(),
+            month: current?.month ?? date.getMonth() + 1,
+          },
         })
         .then(unwrapCollectionResponse);
       if (section === "Dinero") {

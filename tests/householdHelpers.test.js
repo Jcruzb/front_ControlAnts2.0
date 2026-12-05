@@ -49,3 +49,24 @@ test("ticket: cuerpo de confirmación y coste aproximado de la lista", async () 
   );
   assert.equal(estimatedCost([{ wanted: 1, last_price: null }]), null);
 });
+
+// Periodo de presupuesto
+import { calendarWindow, dateBounds, defaultDateIn, rangeLabel, shiftDate } from "../src/utils/period.js";
+
+test("periodo: el mes natural no muestra rango y limita al propio mes", () => {
+  const window = calendarWindow(2026, 2);
+  assert.equal(window.ends_on, "2026-02-28");
+  assert.equal(rangeLabel(window), "");
+  assert.deepEqual(dateBounds(window, { payroll: true }), { min: "2026-02-01", max: "2026-02-28" });
+});
+
+test("periodo: el de nómina muestra sus fechas y admite la nómina adelantada", () => {
+  const window = { starts_on: "2026-12-24", ends_on: "2027-01-23", by_payday: true, estimated: false };
+  assert.equal(rangeLabel(window), "24 dic – 23 ene");
+  assert.equal(shiftDate("2027-01-01", -1), "2026-12-31");
+  assert.equal(dateBounds(window).min, "2026-12-24");
+  assert.equal(dateBounds(window, { payroll: true }).min, "2026-12-09");
+  assert.equal(defaultDateIn(window, "2026-12-30"), "2026-12-30");
+  assert.equal(defaultDateIn(window, "2026-12-01"), "2026-12-24");
+  assert.equal(defaultDateIn(window, "2027-02-01"), "2027-01-23");
+});
