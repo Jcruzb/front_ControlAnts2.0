@@ -177,7 +177,7 @@ export default function Tasks({ tasks, members, products, user, run }) {
         }
       />
       <p className="hint">
-        Puedes decir cuándo: «el viernes por la tarde», «en 2 horas» o «cada martes».
+        Podéis decir cuándo: «el viernes por la tarde», «en 2 horas» o «cada martes».
       </p>
       <div className="between">
         <div className="segmented" role="group" aria-label="Mostrar">

@@ -5,6 +5,7 @@ import { useAppearance } from "../lib/appearance";
 import HomeIcon from "../household/HomeIcon";
 import { clearCache } from "../household/offline";
 import ConfirmHost from "../components/ConfirmHost";
+import { getPersonInitials, getPersonName } from "../utils/payers";
 import FloatingCopilot from "../copilot/components/FloatingCopilot";
 import "../household/home-theme.css";
 
@@ -23,14 +24,22 @@ const MONEY_NAV = [
   ["Gastos", "/expenses"],
   ["Ingresos", "/incomes"],
   ["Gastos fijos", "/recurring"],
+];
+// Páginas secundarias de Dinero. En escritorio van siempre a la vista, bajo las
+// cinco secciones; en móvil salen del submenú de fichas (se llega por la hoja
+// «Más» y por enlaces) y, estando en una, su ficha aparece la primera.
+// Formato: [nombre, ruta, icono].
+const MONEY_EXTRA = [
   ["Financiaciones", "/financing"],
-  ["Dashboard", "/dashboard"],
   ["Categorías", "/categories"],
+  ["Gráficos", "/dashboard", "Dashboard"],
 ];
 const MORE_NAV = [
   ["Nilo", "/copilot"],
   ["Mi cuenta", "/account"],
 ];
+// Hoja «Más» del móvil: lo que no cabe en las pestañas.
+const SHEET_NAV = [...HOME_NAV.slice(3), ...MONEY_EXTRA, ...MORE_NAV];
 const TABS = HOME_NAV.slice(0, 3);
 const APPEARANCE = [
   ["system", "Sistema"],
@@ -66,15 +75,22 @@ export default function AppShell({ title, caption, action, finance = false, chil
     (url === home("inicio") && location.pathname === "/household" && !section) ||
     (!url.includes("?") && location.pathname === url) ||
     (url === "/expenses" && location.pathname.startsWith("/expenses"));
-  const inMoney = MONEY_NAV.some(([, url]) => isOn(url));
+  const moneyExtra = MONEY_EXTRA.find(([, url]) => isOn(url));
+  // Fichas del móvil: las cinco secciones y, delante, la página secundaria abierta.
+  const moneyChips = moneyExtra ? [moneyExtra, ...MONEY_NAV] : MONEY_NAV;
+  const inMoney = moneyChips.some(([, url]) => isOn(url));
+  // En el Resumen ya hay un «+ Gasto» en la cifra principal: no se repite arriba.
+  const onSummary = location.pathname === "/household" && section === "dinero";
   const inMore = !inMoney && !TABS.some(([, url]) => isOn(url));
-  const userName = user?.first_name || user?.username || "Mi cuenta";
+  // En la barra, el nombre de pila si lo hay (cabe siempre); si no, el nombre disponible.
+  const userName = user?.first_name?.trim() || getPersonName(user) || "Mi cuenta";
+  const initials = getPersonInitials(user) || "Yo";
   const signOut = () => {
     clearCache(); // las copias sin conexión no deben quedar en un dispositivo compartido
     return logout();
   };
 
-  const item = ([name, url]) => (
+  const item = ([name, url, icon]) => (
     <Link
       key={name}
       to={url}
@@ -82,7 +98,7 @@ export default function AppShell({ title, caption, action, finance = false, chil
       aria-current={isOn(url) ? "page" : undefined}
       onClick={() => more.current?.close()}
     >
-      <HomeIcon name={name} />
+      <HomeIcon name={icon || name} />
       {name}
     </Link>
   );
@@ -103,14 +119,17 @@ export default function AppShell({ title, caption, action, finance = false, chil
         <nav aria-label="Hogar">{HOME_NAV.map(item)}</nav>
         <div className="group-title">Dinero</div>
         <nav aria-label="Dinero">{MONEY_NAV.map(item)}</nav>
+        <nav className="nav-minor" aria-label="Más de dinero">
+          {MONEY_EXTRA.map(item)}
+        </nav>
         <div className="group-title">Asistente</div>
         <nav aria-label="Asistente">{MORE_NAV.slice(0, 2).map(item)}</nav>
         <div className="rail-foot">
           {appearance}
           <div className="between">
             <Link className="who" to="/account">
-              <span className="avatar">{userName.slice(0, 2).toUpperCase()}</span>
-              <span>
+              <span className="avatar">{initials}</span>
+              <span className="who-name">
                 {userName}
                 <small>Mi cuenta</small>
               </span>
@@ -126,7 +145,7 @@ export default function AppShell({ title, caption, action, finance = false, chil
         <header className="hui topbar">
           <div className="topbar-row">
             <Brand />
-            {inMoney && (
+            {inMoney && !onSummary && (
               <Link className="link" to="/expenses/new">
                 + Gasto
               </Link>
@@ -134,7 +153,7 @@ export default function AppShell({ title, caption, action, finance = false, chil
           </div>
           {inMoney && (
             <nav className="subnav" aria-label="Secciones de dinero">
-              {MONEY_NAV.map(([name, url]) => (
+              {moneyChips.map(([name, url]) => (
                 <Link
                   key={name}
                   to={url}
@@ -182,7 +201,11 @@ export default function AppShell({ title, caption, action, finance = false, chil
             {name}
           </Link>
         ))}
-        <Link to={home("dinero")} className={"tab" + (inMoney ? " on" : "")}>
+        <Link
+          to={home("dinero")}
+          className={"tab" + (inMoney ? " on" : "")}
+          aria-current={isOn(home("dinero")) ? "page" : undefined}
+        >
           <HomeIcon name="Dinero" />
           Dinero
         </Link>
@@ -200,7 +223,7 @@ export default function AppShell({ title, caption, action, finance = false, chil
           </button>
         </div>
         <div className="menu">
-          {[...HOME_NAV.slice(3), ...MORE_NAV].map(item)}
+          {SHEET_NAV.map(item)}
           <button
             className="nav-item"
             onClick={() => {

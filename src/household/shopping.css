@@ -1,0 +1,62 @@
+/* Compra: aviso de posible duplicado y nombre editable en la revisión de un ticket.
+   Mismo sistema que home-theme.css: bajo .hui y solo con variables del tema. */
+@scope (.hui) {
+  /* Nombre del producto nuevo: etiqueta a la izquierda para que se vea que se puede cambiar. */
+  .receipt-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .receipt-name span {
+    flex: none;
+  }
+  .receipt-name input {
+    flex: 1;
+  }
+  /* «¿Es el mismo que…?»: pregunta y «No, es nuevo» en una línea; los candidatos, debajo. */
+  .same-as {
+    margin: 2px 0 8px;
+    padding: 0 6px 8px 10px;
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+  .same-as-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .same-as-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-right: 4px;
+  }
+  .same-as .chip {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .same-as .link {
+    flex: none;
+    font-size: 14px;
+    padding: 0 6px;
+  }
+  .same-as.done {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 6px 0 10px;
+  }
+  /* «Se suma a …»: un nombre con una palabra larguísima se parte, no ensancha la hoja. */
+  .same-as.done small {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

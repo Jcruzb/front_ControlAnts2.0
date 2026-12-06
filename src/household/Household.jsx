@@ -7,6 +7,7 @@ import api, {
 } from "../services/api";
 import { getFamilyMembers } from "../services/familyMembers";
 import { getCategories } from "../services/categories";
+import { calendarWindow } from "../utils/period";
 import AppShell from "../app/AppShell";
 import { list } from "./service";
 import { readCache, writeCache } from "./offline";
@@ -56,7 +57,7 @@ export default function Household() {
   return <Workspace key={scope} scope={scope} user={user} />;
 }
 
-async function load(section) {
+async function load(section, known = null) {
   switch (section) {
     case "Inicio":
     case "Dinero": {
@@ -66,31 +67,68 @@ async function load(section) {
         .get("/period/")
         .then((data) => data?.current ?? null)
         .catch(() => null);
+      const period = {
+        year: current?.year ?? date.getFullYear(),
+        month: current?.month ?? date.getMonth() + 1,
+      };
       const expenses = api
-        .get("/expenses/", {
-          params: {
-            year: current?.year ?? date.getFullYear(),
-            month: current?.month ?? date.getMonth() + 1,
-          },
-        })
+        .get("/expenses/", { params: period })
         .then(unwrapCollectionResponse);
+      // Misma fuente que Presupuesto para «Lleváis gastado X € de Y €».
+      // Si falla, Resumen e Inicio enseñan solo lo gastado.
+      // `failed` distingue «no ha respondido» de «no hay presupuesto».
+      // `known` es el presupuesto ya cargado: el refresco de cada 30 s lo reutiliza.
+      // Solo vale si es del mismo periodo (al cobrar la nómina cambia).
+      const budgetKey = `${period.year}-${period.month}`;
+      const budgetRequest = known?.key === budgetKey
+        ? Promise.resolve(known)
+        : api
+            .get("/budget/", { params: period })
+            .then((data) => ({
+              value: data && typeof data === "object" && !Array.isArray(data) ? data : null,
+              failed: false,
+            }))
+            .catch(() => ({ value: null, failed: true }));
       if (section === "Dinero") {
-        const [rows, categories, members, accounts] = await Promise.all([
+        const [rows, categories, members, accounts, budget] = await Promise.all([
           expenses,
           getCategories(),
           getFamilyMembers(),
           // Módulo opcional: si está apagado o falla, no se muestra nada.
           api.get("/accounts/").catch(() => null),
+          budgetRequest,
         ]);
-        return { expenses: rows, categories, members, accounts: accounts?.enabled ? accounts.accounts : [] };
+        return {
+          expenses: rows,
+          categories,
+          members,
+          accounts: accounts?.enabled ? accounts.accounts : [],
+          budget: budget.value,
+          budgetFailed: budget.failed,
+          budgetKey,
+        };
       }
-      const [products, tasks, members, rows] = await Promise.all([
+      const [products, tasks, members, rows, budget] = await Promise.all([
         list("products"),
         list("tasks"),
         getFamilyMembers(),
         expenses,
+        budgetRequest,
       ]);
-      return { products, tasks, members, expenses: rows };
+      return {
+        products,
+        tasks,
+        members,
+        expenses: rows,
+        budget: budget.value,
+        budgetFailed: budget.failed,
+        budgetKey,
+        // Fechas reales del periodo (nómina o mes natural) para los días que quedan.
+        period:
+          current?.starts_on && current?.ends_on
+            ? current
+            : calendarWindow(period.year, period.month),
+      };
     }
     case "Compra": {
       const [products, members] = await Promise.all([
@@ -144,11 +182,24 @@ function Workspace({ scope, user }) {
     [section],
   );
 
-  const refresh = useCallback(async () => {
+  // Presupuesto cargado por última vez en esta sección y periodo (si respondió).
+  const budgetSeen = useRef(null);
+  // Refrescos completos en curso: mientras haya uno, el de fondo no se lanza.
+  const loading = useRef(0);
+  // `quick`: refresco de fondo; no vuelve a pedir /budget/ (solo cambia al
+  // apuntar gastos, y eso pasa por `run`, por el foco o por entrar en la sección).
+  const refresh = useCallback(async (quick = false) => {
     const version = ++latest.current;
+    if (!quick) loading.current += 1;
     try {
-      const result = await load(section);
+      const seen = budgetSeen.current;
+      const result = await load(section, quick && seen?.section === section ? seen.budget : null);
       if (version !== latest.current) return;
+      // `load` descarta el guardado si el periodo ya es otro.
+      budgetSeen.current =
+        "budget" in result && !result.budgetFailed
+          ? { section, budget: { key: result.budgetKey, value: result.budget, failed: false } }
+          : null;
       writeCache(scope, section, result);
       setData({ section, ...result });
     } catch (err) {
@@ -157,20 +208,23 @@ function Workspace({ scope, user }) {
       if (!cached) throw err;
       if (version === latest.current)
         setData({ section, ...cached.data, offlineSince: cached.savedAt });
+    } finally {
+      if (!quick) loading.current -= 1;
     }
   }, [section, scope]);
 
   useEffect(() => {
     let active = true;
-    const sync = (quiet) =>
-      refresh().catch((err) => {
+    const sync = (quiet, quick = false) =>
+      refresh(quick).catch((err) => {
         if (active && !quiet) say({ error: getApiErrorMessage(err) });
       });
     sync(false);
     const onFocus = () => sync(true);
     // Otros miembros cambian la lista: refresca solo cada medio minuto.
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible" && !pending.current) sync(true);
+      if (document.visibilityState === "visible" && !pending.current && loading.current === 0)
+        sync(true, true);
     }, REFRESH_MS);
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onFocus);
@@ -207,10 +261,10 @@ function Workspace({ scope, user }) {
     } catch (err) {
       say({
         error: saved
-          ? "Se guardó el cambio. Actualiza para ver los últimos datos."
+          ? "Se guardó el cambio. Actualizad para ver los últimos datos."
           : err?.response
             ? getApiErrorMessage(err)
-            : "Sin conexión. Inténtalo de nuevo cuando vuelva la red.",
+            : "Sin conexión. Intentadlo de nuevo cuando vuelva la red.",
       });
       if (err?.response?.status === 409) await refresh().catch(() => {});
     } finally {
@@ -283,7 +337,9 @@ function Workspace({ scope, user }) {
               <MoneyOverview
                 expenses={data.expenses}
                 categories={data.categories}
-               accounts={data.accounts} />
+                accounts={data.accounts}
+                budget={data.budget}
+              />
             )}
             {section === "Compra" && (
               <ShoppingList

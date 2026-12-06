@@ -10,7 +10,7 @@ const SRC = path.resolve(HERE, "../../src"), S = path.join(HERE, "stubs"), OUT =
 const map = [
   [/^react-router-dom$/, S + "/router.jsx"],
   [/services\/api$/, S + "/api.js"], [/services\/familyMembers$/, S + "/misc.js"], [/services\/categories$/, S + "/misc.js"],
-  [/hooks\/useAuth$/, S + "/misc.js"], [/utils\/payers$/, S + "/misc.js"], [/copilot\/components\/FloatingCopilot$/, S + "/misc.js"],
+  [/hooks\/useAuth$/, S + "/misc.js"], [/copilot\/components\/FloatingCopilot$/, S + "/misc.js"],
 ];
 await build({
   entryPoints: [path.join(HERE, "entry.jsx")], bundle: true, outfile: path.join(OUT, "app.js"), jsx: "automatic", loader: { ".js": "jsx" },

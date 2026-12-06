@@ -1000,12 +1000,12 @@ const Dashboard = () => {
       <header className="space-y-5">
         <div className="space-y-2">
           <p className="text-[11px] uppercase tracking-[0.28em] text-slate-500">
-            Dashboard
+            Gráficos
           </p>
           <h1 className="text-2xl font-semibold tracking-tight text-white capitalize sm:text-3xl">
             {monthLabel}
           </h1>
-          <p className="text-sm text-slate-400">Resumen financiero del mes</p>
+          <p className="text-sm text-slate-400">Evolución y gráficos del mes</p>
         </div>
 
         <div className="rounded-3xl border border-white/8 bg-white/[0.04] p-3 shadow-[0_18px_40px_rgba(0,0,0,0.18)] sm:p-5">

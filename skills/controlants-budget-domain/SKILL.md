@@ -40,6 +40,24 @@ Keep these concepts separate:
 
 Do not subtract planned paid twice: paid planned expenses are already part of `total_planned`.
 
+## Estado del mes en Inicio (`src/household/homeStatus.js`)
+
+Las cifras son las de `spendingHeadline` (X = gasto real, Y = presupuesto ajustado), en céntimos. No se calcula el presupuesto por otro camino.
+
+- `fixedPayments(budget.recurring)`: para cada pago fijo, `plan` suma lo previsto (si está cerrado, lo pagado) y `done` lo ya pagado sin pasar de lo previsto (si está cerrado, lo pagado). `pending = plan − done`.
+- V = Y − `plan` (presupuesto para lo no fijo); v = X − `done` (gasto no fijo); t = días transcurridos / días del periodo (`periodDays`, con el periodo real: nómina o mes natural).
+- `monthStatus`, en este orden: Y ≤ 0 → `neutral`; X > Y → `pasado`; v > V → `justo` (equivale a X + fijos pendientes > Y); sin fechas o V ≤ 0 → `bien`; v / V > max(t, min(t + 0,25, 0,9)) → `justo`; si no, `bien`.
+- El ritmo se mide solo sobre lo no fijo: los fijos salen a principio de mes y no dicen nada del ritmo. Cualquier cambio de esta regla se prueba con el caso real (3.200 € de presupuesto, 1.920 € fijos, día 6 con 1.946,51 € gastados → `bien`).
+- Sin respuesta de `/budget/` (`budgetFailed`) o sin presupuesto, la frase es neutra y no opina.
+
+## Pendiente, pagado y a medias (`src/utils/budgetList.js`)
+
+- El estado de un pago es el `payment_status` del backend; el cálculo local (`getPaymentState`) solo cubre respuestas antiguas: sin nada pagado `pending`, pagado igual a lo previsto `covered`, por encima `exceeded`, lo demás `partially_paid`; cerrado, `completed`.
+- Pagados son `covered`, `exceeded` y `completed`. Todo lo demás es pendiente (`isPendingState`): un pago a medias sigue pendiente, y un estado desconocido también.
+- Lo que falta por pagar es `pending_amount` del backend (`getPendingCents`); solo sin ese dato se usa previsto menos pagado.
+- `groupPayments`: Pendientes por fecha ascendente (sin fecha al final) y su total es lo que falta por pagar. El total de Pagados incluye lo ya abonado de los pagos a medias (`partialCents`, de `partialCount` filas), para que cuadre con el gasto real del mes; `rowsCents` es solo lo de sus filas.
+- Vencido (`overdue`) es un pendiente con fecha anterior a hoy. La fecha sale de `due_date`/`expected_date` o del `due_day` dentro del periodo (`resolveDueDate`, `dueDateInWindow`).
+
 ## Fixed vs Variable Expenses
 
 Fixed if linked to a recurring payment:

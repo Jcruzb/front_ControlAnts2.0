@@ -32,6 +32,8 @@ Keep ControlAnts visually consistent, Apple-style, mobile-first, and free of hor
 - Dialogs: `Sheet.jsx` (bottom sheet on mobile). Confirmations: `confirmDialog()`; never `window.confirm`.
 - Feedback: success as `.toast`, errors as `[role=alert]`, loading as `.skeleton`, offline as `.banner`.
 - Minimum touch target 44px; every icon-only button needs `aria-label`.
+- Progress bar: `.meter` (+ `.big`, `.over`, `.warn`) lives in `home-theme.css`; screen stylesheets only add their own variants.
+- Screen stylesheets (`home-status.css`, `money-overview.css`, `shopping.css`, `saved.css`) stay under `@scope (.hui)`, use only theme tokens and must not tie in specificity with base rules (do not rely on import order).
 
 ## Finanzas palette (Tailwind, dark)
 
@@ -123,10 +125,22 @@ ControlAnts es una sola app y debe verse como una sola, aunque por dentro tenga 
 1. **Referencia única.** El sistema visual es el de Hogar: tokens de `.app-shell` y componentes `.hui` de `src/household/home-theme.css`, con estilo sobrio tipo Apple. Una pantalla nueva nace con ese sistema; no se añaden paletas, radios ni tipografías propias.
 2. **Mismo tema en todas partes.** La app sigue el modo claro u oscuro elegido (Sistema, Claro, Oscuro). Ninguna pantalla nueva puede fijar un tono.
 3. **Cinco pestañas, ni una más.** Inicio, Compra, Tareas, Dinero y Más. Lo nuevo vive como una línea, una fila o un estado dentro de una pantalla existente.
-4. **Un número principal por pantalla.** En Presupuesto es «Llevas gastado X € de Y €»; lo demás va en segundo plano o plegado (`<details>`).
+4. **Un número principal por pantalla.** En Presupuesto y en Dinero → Resumen es «Lleváis gastado X € de Y €»; en Inicio, la frase de estado del mes. Lo demás va en segundo plano o plegado (`<details>`).
 5. **Mostrar solo cuando hay algo que decir.** Nada de tarjetas vacías ni con ceros; filtros y detalles, plegados por defecto.
 6. **Una decisión por toque.** Lo que la app ya sabe se confirma con un botón, nunca con un formulario.
 7. **Un solo asistente.** Se llama Nilo y tiene una única entrada en el menú.
+8. **Nada dos veces.** Ningún dato ni destino aparece dos veces en la misma pantalla. Si dos asuntos llevan al mismo sitio, comparten fila; si una fila ya resume algo, su detalle no lo repite.
+9. **Lo secundario, plegado, no eliminado.** Va en `<details>` o tras un enlace. Excepción: una acción habitual (marcar una tarea de hoy) no debe costar un toque más por plegarla.
+10. **Objetivos táctiles de 44 px o más**, también los botones dentro de un campo (el «Enviar» de `QuickAdd`).
+11. **El estado no depende solo del color.** Lo dice el texto («Vais justos», «Atrasada»); el color acompaña.
+
+### Tono: «vosotros»
+
+La app la usa una pareja. Todo texto de pantallas compartidas (Inicio, Compra, Tareas, Inventario, Guardados, Dinero, Presupuesto) habla en plural: «Lleváis gastado», «Os quedan», «Os habéis pasado», «Añadid lo que haga falta», «Intentadlo de nuevo».
+
+- Singular solo en lo que es personal de quien ha iniciado sesión: su nombre («Tu nombre»), «Mi cuenta», contraseña, login y registro, permisos.
+- Las órdenes de ejemplo para Nilo («Apunta leche») son lo que la persona escribe, no un texto dirigido a ella: se quedan como están. Los textos de Nilo que vienen del backend no se tocan aquí.
+- Un texto nuevo nace ya en plural en su origen (función pura o componente); no se traduce después con un mapa.
 
 ### Deuda declarada (no ampliar)
 

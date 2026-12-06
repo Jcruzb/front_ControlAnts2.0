@@ -1,4 +1,5 @@
 import { confirmDialog } from "../components/confirmDialog";
+import { Link } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import recurringPaymentsService from "../services/recurringPaymentsService";
 import RecurringPaymentItem from "../components/RecurringPaymentItem";
@@ -689,6 +690,12 @@ export default function RecurringPayments() {
           <p className="mt-2 text-sm text-slate-400">
             Compromisos mensuales que forman parte de tu presupuesto
           </p>
+          <Link
+            to="/financing"
+            className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--accent-ink)] hover:underline"
+          >
+            Ver financiaciones ›
+          </Link>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -785,7 +792,7 @@ export default function RecurringPayments() {
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-[30px] border border-dashed border-white/10 bg-white/[0.03] p-6 text-center text-slate-400">
-          <p className="mb-2">Aún no tienes gastos fijos</p>
+          <p className="mb-2">Aún no tenéis gastos fijos</p>
           {canManage ? <button
             onClick={openCreateModal}
             className="text-blue-300 transition hover:text-blue-200"
@@ -924,7 +931,7 @@ export default function RecurringPayments() {
         title={monthStatusAction.isCompleted ? "¿Cerrar el pago de este mes?" : "¿Reabrir este pago?"}
         description={
           monthStatusAction.isCompleted
-            ? `Ya no aparecerá importe pendiente para ${monthLabel.toLowerCase()}. Podrás reabrirlo después.`
+            ? `Ya no aparecerá importe pendiente para ${monthLabel.toLowerCase()}. Podréis reabrirlo después.`
             : `Volverá a mostrarse como pendiente la diferencia correspondiente a ${monthLabel.toLowerCase()}.`
         }
         confirmLabel={monthStatusAction.isCompleted ? "Cerrar pago del mes" : "Reabrir pago"}

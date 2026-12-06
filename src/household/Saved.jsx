@@ -211,7 +211,7 @@ function Reader({ connected, run }) {
       </p>
       <a href={url}>{url}</a>
       <p>
-        Al vincularla podrá consultar tus guardados, inventario, lista de compra
+        Al vincularla podrá consultar vuestros guardados, inventario, lista de compra
         y tareas asignadas, y añadir fichas al hogar durante 30 días.
       </p>
       <form
@@ -367,7 +367,7 @@ export default function Saved({ items, connected, run }) {
             )}
           </>
         ) : (
-          <p>Esta ficha ya no está disponible en tu hogar.</p>
+          <p>Esta ficha ya no está disponible en vuestro hogar.</p>
         )}
       </article>
     );
@@ -432,7 +432,7 @@ export default function Saved({ items, connected, run }) {
         <p className="empty">
           {items.length
             ? "Sin fichas para esta búsqueda."
-            : "Guarda el primer enlace, receta o libro del hogar."}
+            : "Guardad el primer enlace, receta o libro del hogar."}
         </p>
       )}
       <Reader connected={connected} run={run} />

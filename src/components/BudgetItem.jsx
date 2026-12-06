@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import QuickAddExpense from "./QuickAddExpense";
 import { getPayerDisplayName } from "../utils/payers";
+import { formatDifference, formatMoney } from "../utils/budgetList";
 import {
-  formatDifference,
   getPaidAmount,
   getPaymentStatus,
   getPendingAmount,
@@ -65,19 +65,19 @@ export default function BudgetItem({
         return {
           bar: "bg-red-400",
           hint: "text-red-300",
-          hintText: "Te has pasado",
+          hintText: "Os habéis pasado",
         };
       case "warning":
         return {
           bar: "bg-amber-400",
           hint: "text-amber-300",
-          hintText: "Ojo, te queda poco margen",
+          hintText: "Ojo, os queda poco margen",
         };
       default:
         return {
           bar: "bg-emerald-400",
           hint: "text-emerald-300",
-          hintText: "Vas bien",
+          hintText: "Vais bien",
         };
       }
   }, [item?.status]);
@@ -159,7 +159,7 @@ export default function BudgetItem({
                     {title}
                   </h3>
                   <p className="mt-1 break-words text-xs text-slate-400">
-                    {paidAmount.toFixed(2)} € pagados de {Number(item.planned_amount || 0).toFixed(2)} €
+                    {formatMoney(paidAmount)} pagados de {formatMoney(item.planned_amount)}
                   </p>
                 </div>
 
@@ -192,16 +192,16 @@ export default function BudgetItem({
 
               {isRecurring ? (
                 <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
-                  <div className="rounded-2xl border border-white/8 bg-black/20 p-3"><p className="text-[11px] text-slate-500">Planificado</p><p className="mt-1 font-semibold text-white">{Number(item.planned_amount || 0).toFixed(2)} €</p></div>
-                  <div className="rounded-2xl border border-white/8 bg-black/20 p-3"><p className="text-[11px] text-slate-500">Pagado</p><p className="mt-1 font-semibold text-white">{paidAmount.toFixed(2)} €</p></div>
-                  <div className="rounded-2xl border border-white/8 bg-black/20 p-3"><p className="text-[11px] text-slate-500">Por pagar</p><p className="mt-1 font-semibold text-white">{pendingAmount.toFixed(2)} €</p></div>
+                  <div className="rounded-2xl border border-white/8 bg-black/20 p-3"><p className="text-[11px] text-slate-500">Planificado</p><p className="mt-1 font-semibold text-white">{formatMoney(item.planned_amount)}</p></div>
+                  <div className="rounded-2xl border border-white/8 bg-black/20 p-3"><p className="text-[11px] text-slate-500">Pagado</p><p className="mt-1 font-semibold text-white">{formatMoney(paidAmount)}</p></div>
+                  <div className="rounded-2xl border border-white/8 bg-black/20 p-3"><p className="text-[11px] text-slate-500">Por pagar</p><p className="mt-1 font-semibold text-white">{formatMoney(pendingAmount)}</p></div>
                   <div className="rounded-2xl border border-white/8 bg-black/20 p-3"><p className="text-[11px] text-slate-500">Diferencia</p><p className="mt-1 break-words text-sm font-semibold text-white">{formatDifference(item.difference_amount)}</p></div>
                 </div>
               ) : null}
 
               {completed ? (
                 <p className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-sm text-emerald-100">
-                  Este pago está completado para este mes. Reábrelo para modificar sus movimientos.
+                  Este pago está completado para este mes. Reabridlo para modificar sus movimientos.
                 </p>
               ) : null}
 
@@ -270,7 +270,7 @@ export default function BudgetItem({
                     </span>
                     <span className={`break-words text-right ${statusStyles.hint}`}>
                     {getPendingAmount(item) >= 0
-                        ? `${getPendingAmount(item).toFixed(2)} € ${isRecurring ? "por pagar" : "disponibles"}`
+                        ? `${formatMoney(getPendingAmount(item))} ${isRecurring ? "por pagar" : "disponibles"}`
                         : statusStyles.hintText}
                     </span>
                   </div>
@@ -281,7 +281,7 @@ export default function BudgetItem({
                     Restante
                   </p>
                   <p className="mt-1 text-lg font-semibold text-white">
-                    {getPendingAmount(item).toFixed(2)} €
+                    {formatMoney(getPendingAmount(item))}
                   </p>
                 </div>
               </div>

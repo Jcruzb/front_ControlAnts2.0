@@ -42,6 +42,16 @@ export function AuthProvider({ children }) {
     [applyAuthPayload]
   );
 
+  // Actualiza datos del usuario en sesión (p. ej. su nombre) sin volver a entrar.
+  const updateUser = useCallback((changes) => {
+    if (!changes || typeof changes !== "object") return;
+    setAuthState((current) =>
+      current.authenticated && current.user
+        ? { ...current, user: { ...current.user, ...changes } }
+        : current
+    );
+  }, []);
+
   const refreshSession = useCallback(async () => {
     try {
       await authApi.getCsrf();
@@ -108,8 +118,9 @@ export function AuthProvider({ children }) {
       logout,
       refreshSession,
       syncSession,
+      updateUser,
     }),
-    [authState, login, logout, refreshSession, register, syncSession]
+    [authState, login, logout, refreshSession, register, syncSession, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

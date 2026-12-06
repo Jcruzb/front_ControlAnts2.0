@@ -1,9 +1,60 @@
 import { add, edit, remove } from "./service";
 import { confirmDialog } from "../components/confirmDialog";
 import Sheet from "./Sheet";
-import { locations } from "./products";
+import { useState } from "react";
+import { aisleChoice, locations, otherSection, ownAisles, storeSections } from "./products";
 
-/** Alta y edición de un producto. `product` vacío crea uno nuevo. */
+const other = "__otra__";
+// «Otros» y «Sin sección» acaban en el mismo grupo de la lista: se ofrece solo la segunda.
+const sections = storeSections.filter((name) => name !== otherSection);
+
+/** Sección del súper: las habituales, las propias ya usadas o una nueva escrita a mano. */
+function AisleField({ value, aisles }) {
+  // La del producto va primero para que su forma de escribirla esté siempre entre las opciones.
+  const own = ownAisles([value, ...aisles]);
+  const [choice, setChoice] = useState(() => aisleChoice(value, own));
+  const [custom, setCustom] = useState("");
+  const writing = choice === other;
+  return (
+    <>
+      <label>
+        Sección del súper
+        <select aria-label="Sección del súper" value={choice} onChange={(e) => setChoice(e.target.value)}>
+          <option value="">Sin sección</option>
+          <optgroup label="Habituales">
+            {sections.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </optgroup>
+          {own.length > 0 && (
+            <optgroup label="Vuestras secciones">
+              {own.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </optgroup>
+          )}
+          <option value={other}>Escribir otra…</option>
+        </select>
+      </label>
+      {writing ? (
+        <label>
+          Nombre de la sección
+          <input
+            name="aisle"
+            value={custom}
+            maxLength="40"
+            autoFocus
+            placeholder="Por ejemplo, Mercado"
+            onChange={(e) => setCustom(e.target.value)}
+          />
+        </label>
+      ) : (
+        <input type="hidden" name="aisle" value={choice} />
+      )}
+    </>
+  );
+}
+
 export default function ProductSheet({ product, shopping = false, aisles = [], run, onClose }) {
   async function submit(event) {
     event.preventDefault();
@@ -62,15 +113,7 @@ export default function ProductSheet({ product, shopping = false, aisles = [], r
             ))}
           </select>
         </label>
-        <label>
-          Pasillo o tienda
-          <input name="aisle" list="known-aisles" defaultValue={product?.aisle} maxLength="40" placeholder="Opcional" />
-        </label>
-        <datalist id="known-aisles">
-          {aisles.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </datalist>
+        <AisleField value={product?.aisle} aisles={aisles} />
         <label>
           Avisar si quedan menos de
           <input name="min_stock" type="number" min="0" max="1000000" defaultValue={product?.min_stock ?? 0} />

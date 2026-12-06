@@ -1,12 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCategories } from "../services/categories";
 import { getApiErrorMessage } from "../services/api";
 import { confirmDialog } from "../components/confirmDialog";
 import HomeIcon from "./HomeIcon";
 import Sheet from "./Sheet";
-import { confirmBody, confirmReceipt, discardReceipt, draftLines, money } from "./receipts";
+import {
+  confirmBody,
+  confirmReceipt,
+  discardReceipt,
+  draftLines,
+  keepAsNew,
+  lineCandidates,
+  linkCandidate,
+  money,
+  pickProduct,
+  unlinkCandidate,
+} from "./receipts";
+import "./shopping.css";
 
 const origin = {
+  chosen: null, // elegido a mano en esta revisión: no necesita etiqueta
   learned: ["ok", "Conocido"],
   guess: ["info", "Sugerido"],
   new: ["warn", "Nuevo"],
@@ -15,7 +28,7 @@ const origin = {
 /** Revisión de un ticket leído: qué entra al inventario y qué gasto se guarda. */
 export default function ReceiptSheet({ plan, products, members = [], user, run, onClose }) {
   const [lines, setLines] = useState(() => draftLines(plan));
-  const [store, setStore] = useState(plan.store);
+  const [store, setStore] = useState(plan.store ?? "");
   const [date, setDate] = useState(plan.date);
   const [total, setTotal] = useState(plan.total);
   const [category, setCategory] = useState(plan.category ? String(plan.category) : "");
@@ -40,16 +53,29 @@ export default function ReceiptSheet({ plan, products, members = [], user, run, 
   const fresh = kept.filter((row) => row.product === "new").length;
   const change = (index, values) =>
     setLines((rows) => rows.map((row) => (row.index === index ? { ...row, ...values } : row)));
+  // Cambios que dependen de la línea entera (vincular a un producto existente, deshacer…).
+  // `focus` dice dónde dejar el foco después: en «Deshacer» o en el desplegable de la línea.
+  const list = useRef(null);
+  const pending = useRef(null);
+  const reshape = (index, action, focus) => {
+    if (focus) pending.current = `[data-line="${index}"] ${focus}`;
+    setLines((rows) => rows.map((row) => (row.index === index ? action(row) : row)));
+  };
+  useEffect(() => {
+    if (!pending.current) return;
+    list.current?.querySelector(pending.current)?.focus();
+    pending.current = null;
+  }, [lines]);
   const onlyKnown = () =>
     setLines((rows) => rows.map((row) => (row.product === "new" ? { ...row, keep: false } : row)));
 
   async function save() {
     if (!kept.length && !category) {
-      setError("Elige una categoría para el gasto o deja algún producto marcado.");
+      setError("Elegid una categoría para el gasto o dejad algún producto marcado.");
       return;
     }
-    if (kept.some((row) => row.product === "new" && !row.name.trim())) {
-      setError("Pon nombre a los productos nuevos o desmárcalos.");
+    if (kept.some((row) => row.product === "new" && !String(row.name ?? "").trim())) {
+      setError("Poned nombre a los productos nuevos o desmarcadlos.");
       return;
     }
     setError("");
@@ -63,7 +89,7 @@ export default function ReceiptSheet({ plan, products, members = [], user, run, 
       await run(async () => result.message);
       onClose(true);
     } catch (err) {
-      setError(err?.response ? getApiErrorMessage(err) : "Sin conexión. Inténtalo de nuevo.");
+      setError(err?.response ? getApiErrorMessage(err) : "Sin conexión. Intentadlo de nuevo.");
     } finally {
       setSaving(false);
     }
@@ -140,14 +166,18 @@ export default function ReceiptSheet({ plan, products, members = [], user, run, 
           )}
         </div>
         <p className="hint">
-          Lo marcado sube al inventario y sale de la lista. Lo que desmarques no se inventaría, y
+          Lo marcado sube al inventario y sale de la lista. Lo que desmarquéis no se inventaría, y
           la app lo recordará en el próximo ticket.
         </p>
-        <ul className="list receipt-lines">
+        <ul className="list receipt-lines" ref={list}>
           {lines.map((row) => {
-            const [tone, label] = origin[row.match] || origin.new;
+            const [tone, label] = (row.match in origin ? origin[row.match] : origin.new) || [];
+            const same = row.keep ? lineCandidates(row) : [];
+            const linked = row.keep && row.linked && row.product === row.linked.id ? row.linked : null;
+            // Un candidato puede no estar aún en la lista de productos cargada.
+            const missing = row.product !== "new" && !products.some((p) => p.id === row.product);
             return (
-              <li className={"row" + (row.keep ? "" : " off")} key={row.index}>
+              <li className={"row" + (row.keep ? "" : " off")} key={row.index} data-line={row.index}>
                 <button
                   type="button"
                   className="check green"
@@ -164,7 +194,7 @@ export default function ReceiptSheet({ plan, products, members = [], user, run, 
                     <small>
                       {row.text} · {money.format(row.amount)}
                     </small>
-                    {row.keep && <span className={"pill " + tone}>{label}</span>}
+                    {row.keep && label && <span className={"pill " + tone}>{label}</span>}
                   </div>
                   {row.keep && (
                     <div className="receipt-pick">
@@ -174,14 +204,11 @@ export default function ReceiptSheet({ plan, products, members = [], user, run, 
                         onChange={(e) => {
                           const value = e.target.value;
                           const chosen = products.find((p) => String(p.id) === value);
-                          change(row.index, {
-                            product: value === "new" ? "new" : Number(value),
-                            match: value === "new" ? "new" : row.match === "new" ? "guess" : row.match,
-                            ...(chosen ? { name: chosen.name } : {}),
-                          });
+                          reshape(row.index, (current) => pickProduct(current, value, chosen));
                         }}
                       >
                         <option value="new">Producto nuevo…</option>
+                        {missing && <option value={row.product}>{row.name}</option>}
                         {sorted.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name}
@@ -201,12 +228,53 @@ export default function ReceiptSheet({ plan, products, members = [], user, run, 
                     </div>
                   )}
                   {row.keep && row.product === "new" && (
-                    <input
-                      aria-label={"Nombre del producto nuevo para " + row.text}
-                      value={row.name}
-                      maxLength="100"
-                      onChange={(e) => change(row.index, { name: e.target.value })}
-                    />
+                    <label className="receipt-name">
+                      <span>Nombre</span>
+                      <input
+                        aria-label={"Nombre del producto nuevo para " + row.text}
+                        value={row.name}
+                        maxLength="100"
+                        placeholder="Nombre del producto"
+                        enterKeyHint="done"
+                        onChange={(e) => change(row.index, { name: e.target.value })}
+                      />
+                    </label>
+                  )}
+                  {same.length > 0 && (
+                    <div className="same-as" role="group" aria-label={"¿" + row.name + " es un producto que ya tenéis?"}>
+                      <div className="same-as-head">
+                        <small>¿Es el mismo que…?</small>
+                        <button type="button" className="link" onClick={() => reshape(row.index, keepAsNew, "select")}>
+                          No, es nuevo
+                        </button>
+                      </div>
+                      <div className="same-as-options">
+                        {same.map((candidate) => (
+                          <button
+                            type="button"
+                            className="chip"
+                            key={candidate.id}
+                            onClick={() =>
+                              reshape(row.index, (current) => linkCandidate(current, candidate), ".undo")
+                            }
+                          >
+                            {candidate.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {linked && (
+                    <p className="same-as done" role="status">
+                      <small>Se suma a {linked.name}.</small>
+                      <button
+                        type="button"
+                        className="link undo"
+                        onClick={() => reshape(row.index, unlinkCandidate, "select")}
+                      >
+                        Deshacer
+                      </button>
+                    </p>
                   )}
                 </div>
               </li>

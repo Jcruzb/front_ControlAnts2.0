@@ -111,3 +111,170 @@ test("sugeridos: solo los que toca y no están en la lista; con stock se pregunt
   assert.deepEqual(rows.map((row) => [row.product.id, row.ask]), [[3, true], [1, false]]);
   assert.equal(rhythmText({ every: 7, since: 9 }), "Cada 7 días · última compra hace 9");
 });
+
+// Lista de la compra por secciones del súper
+import { aisleChoice, groupBySection, ownAisles, sectionOf, standardSection, storeSections } from "../src/household/products.js";
+
+test("secciones: orden de recorrido, luego pasillos propios y «Otros» al final", () => {
+  assert.equal(storeSections.length, 13);
+  assert.deepEqual([storeSections[0], storeSections[12]], ["Fruta y verdura", "Otros"]);
+  const groups = groupBySection([
+    { name: "Zumo", aisle: "Bebidas" },
+    { name: "Papel de cocina", aisle: "" },
+    { name: "Yogur", aisle: "Lácteos y huevos" },
+    { name: "Tornillos", aisle: "Ferretería" },
+    { name: "Manzanas", aisle: "Fruta y verdura" },
+    { name: "Huevos", aisle: " lacteos y huevos " },
+    { name: "Pilas", aisle: "Otros" },
+    { name: "Agua", aisle: "Bebidas" },
+    { name: "Jamón", aisle: "Charcutería y quesos" },
+    { name: "Aceitunas", aisle: "Bar de abajo" },
+    { name: "Bolsas", aisle: null },
+    { name: "Ácido bórico" },
+    { name: "Pañales", aisle: "Bebé" },
+  ]);
+  assert.deepEqual(groups.map(([title, rows]) => [title, rows.map((p) => p.name)]), [
+    ["Fruta y verdura", ["Manzanas"]],
+    ["Charcutería y quesos", ["Jamón"]],
+    ["Lácteos y huevos", ["Huevos", "Yogur"]],
+    ["Bebidas", ["Agua", "Zumo"]],
+    ["Bebé", ["Pañales"]],
+    ["Bar de abajo", ["Aceitunas"]],
+    ["Ferretería", ["Tornillos"]],
+    ["Otros", ["Ácido bórico", "Bolsas", "Papel de cocina", "Pilas"]],
+  ]);
+});
+
+test("secciones: todas las estándar salen en el orden del contrato y sin productos no hay grupos", () => {
+  const mixed = [...storeSections].reverse().map((aisle, i) => ({ name: "P" + i, aisle }));
+  assert.deepEqual(groupBySection(mixed).map(([title]) => title), storeSections);
+  assert.deepEqual(groupBySection([]), []);
+  assert.deepEqual(groupBySection([{ name: "Sal" }]), [["Otros", [{ name: "Sal" }]]]);
+});
+
+test("secciones: reconoce las estándar sin tildes ni mayúsculas y separa los pasillos propios", () => {
+  assert.equal(standardSection("HIGIENE "), "Higiene");
+  assert.equal(standardSection("bebe"), "Bebé");
+  assert.equal(standardSection("Mercado"), null);
+  assert.equal(standardSection(""), null);
+  assert.equal(sectionOf(undefined), "Otros");
+  assert.equal(sectionOf(" Mercado "), "Mercado");
+  assert.deepEqual(ownAisles(["Mercado", "Lácteos y huevos", "", null, "mercado", "Bazar"]), ["Bazar", "Mercado"]);
+});
+
+// Ticket: posible duplicado
+import {
+  confirmBody as body2,
+  draftLines as draft2,
+  keepAsNew,
+  lineCandidates,
+  linkCandidate,
+  pickProduct,
+  unlinkCandidate,
+} from "../src/household/receiptHelpers.js";
+
+test("ticket: vincular una línea nueva a un candidato, deshacer y enviar lo que toca", () => {
+  const plan = { store: "Lidl", lines: [
+    { index: 0, text: "TEQUEÑOS GOYA", quantity: 1, product: null, keep: true, match: "new", name: "Tequeños",
+      candidates: [{ id: 7, name: "Tequeños de queso" }, { id: 8, name: "Tequeños" }] },
+    { index: 1, text: "SAL", quantity: 1, product: null, keep: true, match: "new", name: "Sal" },
+  ] };
+  const [first, second] = draft2(plan);
+  assert.deepEqual(lineCandidates(first).map((c) => c.id), [7, 8]);
+  assert.deepEqual(lineCandidates(second), []);
+
+  const edited = { ...first, name: "Tequeños Goya" };
+  const linked = linkCandidate(edited, first.candidates[0]);
+  assert.deepEqual([linked.product, linked.match, linked.name], [7, "chosen", "Tequeños de queso"]);
+  assert.deepEqual(lineCandidates(linked), []);
+  const send = (rows) => body2(plan, rows, { store: "Lidl", date: "2026-12-05", total: "1", category: "", payer: "" }).lines;
+  assert.deepEqual(send([linked, second])[0], { index: 0, keep: true, product: 7, name: "Tequeños de queso", quantity: 1 });
+
+  const undone = unlinkCandidate(linked);
+  assert.deepEqual([undone.product, undone.match, undone.name], ["new", "new", "Tequeños Goya"]);
+  assert.equal(lineCandidates(undone).length, 2);
+  // El nombre editado de un producto nuevo es el que se envía.
+  assert.deepEqual(send([undone, second])[0], { index: 0, keep: true, product: null, name: "Tequeños Goya", quantity: 1 });
+  assert.equal(unlinkCandidate(second), second);
+
+  // Volver a «Producto nuevo…» en el desplegable también recupera el nombre propuesto.
+  assert.equal(pickProduct(linked, "new").name, "Tequeños Goya");
+  assert.deepEqual(lineCandidates(keepAsNew(edited)), []);
+});
+
+test("ticket: sin candidatos (servidor antiguo) nada cambia, y se toleran datos raros", () => {
+  const row = { index: 0, product: "new", match: "new", name: "Sal" };
+  assert.deepEqual(lineCandidates(row), []);
+  assert.deepEqual(lineCandidates({ ...row, candidates: null }), []);
+  assert.deepEqual(lineCandidates({ ...row, candidates: [] }), []);
+  const many = [{ id: 1, name: "A" }, null, { id: 1, name: "A" }, { name: "sin id" }, { id: 2, name: " " }, { id: 3, name: "B" }, { id: 4, name: "C" }, { id: 5, name: "D" }];
+  assert.deepEqual(lineCandidates({ ...row, candidates: many }).map((c) => c.id), [1, 3, 4]);
+  assert.deepEqual(lineCandidates({ ...row, product: 9, candidates: many }), []);
+  // El desplegable se comporta como siempre.
+  const picked = pickProduct(row, "4", { id: 4, name: "Sal gorda" });
+  assert.deepEqual([picked.product, picked.match, picked.name], [4, "chosen", "Sal gorda"]);
+});
+
+test("ticket: al volver a «Producto nuevo…» se recupera el nombre que tenía la línea como nueva", () => {
+  const row = { index: 0, product: "new", match: "new", name: "Sal fina", candidates: [{ id: 7, name: "Sal" }] };
+  // Elegir uno existente en el desplegable y volver.
+  const picked = pickProduct(row, "4", { id: 4, name: "Sal gorda" });
+  assert.deepEqual([pickProduct(picked, "new").product, pickProduct(picked, "new").name], ["new", "Sal fina"]);
+  // Vincular A, cambiar a B y volver: sigue siendo el nombre propuesto, no el de A ni el de B.
+  const viaB = pickProduct(linkCandidate(row, row.candidates[0]), "4", { id: 4, name: "Sal gorda" });
+  assert.deepEqual([viaB.product, viaB.name, viaB.linked], [4, "Sal gorda", null]);
+  assert.equal(pickProduct(viaB, "new").name, "Sal fina");
+  // Una línea que ya llegó emparejada no tiene nombre propio que recuperar: conserva el suyo.
+  const known = { index: 1, product: 1, match: "learned", name: "Leche" };
+  assert.deepEqual([pickProduct(known, "new").product, pickProduct(known, "new").name], ["new", "Leche"]);
+  // Lo elegido a mano no lleva la etiqueta «Sugerido» y lo que se envía no cambia.
+  assert.equal(pickProduct(known, "4", { id: 4, name: "Sal gorda" }).match, "chosen");
+});
+
+test("ticket: ids de candidato como texto o número y nombre vacío no rompen nada", () => {
+  const row = { index: 0, product: "new", match: "new", name: "Sal", candidates: [{ id: "7", name: "Sal" }, { id: 7, name: "Sal" }, { id: "8", name: "Sal gorda" }] };
+  assert.deepEqual(lineCandidates(row).map((c) => c.id), ["7", "8"]);
+  assert.equal(linkCandidate(row, row.candidates[0]).product, 7);
+  const plan = { store: "Lidl", lines: [{ index: 0, text: "???", quantity: 1, product: null, keep: true, match: "new", name: null }] };
+  const lines = draft2(plan);
+  assert.equal(lines[0].name, "");
+  assert.equal(body2(plan, lines, { store: "Lidl", date: "2026-12-05", total: "1", category: "", payer: "" }).lines[0].name, "");
+  assert.equal(body2(plan, plan.lines, { store: "Lidl", date: "2026-12-05", total: "1", category: "", payer: "" }).lines[0].name, "");
+});
+
+test("secciones: los pasillos antiguos casi iguales caen en su sección solo al agrupar", () => {
+  const old = { "Lácteos": "Lácteos y huevos", Fruta: "Fruta y verdura", Frutas: "Fruta y verdura", Verdura: "Fruta y verdura",
+    Carne: "Carne y pescado", Pescado: "Carne y pescado", Bebidas: "Bebidas", Congelado: "Congelados", Limpieza: "Limpieza",
+    Higiene: "Higiene", Pan: "Panadería" };
+  Object.entries(old).forEach(([aisle, section]) => assert.equal(sectionOf(aisle), section, aisle));
+  const groups = groupBySection([
+    { name: "Yogur", aisle: "Lácteos" },
+    { name: "Leche", aisle: "Lácteos y huevos" },
+    { name: "Barra", aisle: "pan" },
+    { name: "Merluza", aisle: "Pescado" },
+    { name: "Pollo", aisle: "carne" },
+  ]);
+  assert.deepEqual(groups.map(([title, rows]) => [title, rows.map((p) => p.name)]), [
+    ["Panadería", ["Barra"]],
+    ["Carne y pescado", ["Merluza", "Pollo"]],
+    ["Lácteos y huevos", ["Leche", "Yogur"]],
+  ]);
+  // El dato no se reescribe: en la ficha «Lácteos» sigue siendo una sección propia.
+  assert.equal(standardSection("Lácteos"), null);
+  assert.deepEqual(ownAisles(["Lácteos"]), ["Lácteos"]);
+});
+
+test("secciones: dobles espacios y variantes de una sección propia", () => {
+  assert.equal(standardSection("Lácteos   y  huevos"), "Lácteos y huevos");
+  assert.equal(sectionOf(" Mercado   del  barrio "), "Mercado del barrio");
+  assert.equal(groupBySection([{ name: "A", aisle: "Mercado  del barrio" }, { name: "B", aisle: "mercado del barrio" }]).length, 1);
+  // Ficha: el desplegable siempre tiene seleccionada la sección del producto.
+  const own = ownAisles(["mercado", "Mercado", "Bazar"]);
+  assert.deepEqual(own, ["Bazar", "mercado"]);
+  assert.equal(aisleChoice("Mercado", own), "mercado");
+  assert.equal(aisleChoice("mercado", ownAisles(["mercado", "Mercado"])), "mercado");
+  assert.equal(aisleChoice("HIGIENE"), "Higiene");
+  assert.equal(aisleChoice("Otros"), "");
+  assert.equal(aisleChoice(""), "");
+  assert.equal(aisleChoice(null), "");
+});

@@ -7,7 +7,7 @@ import Checkout from "./Checkout";
 import HomeIcon from "./HomeIcon";
 import ProductSheet from "./ProductSheet";
 import QuickAdd from "./QuickAdd";
-import { locations, rhythmText, suggestions } from "./products";
+import { groupBySection, otherSection, rhythmText, suggestions } from "./products";
 
 function useCart(scope) {
   const key = "controlants.hogar.carro." + scope;
@@ -55,26 +55,18 @@ export default function ShoppingList({ products, members, user, run, scope }) {
     } catch (err) {
       const message =
         err?.response?.status === 413
-          ? "El archivo pesa demasiado. Prueba con una foto más pequeña o con el PDF."
+          ? "El archivo pesa demasiado. Probad con una foto más pequeña o con el PDF."
           : err?.response
             ? getApiErrorMessage(err)
-            : "Sin conexión. Inténtalo de nuevo cuando vuelva la red.";
+            : "Sin conexión. Intentadlo de nuevo cuando vuelva la red.";
       setTicket((t) => ({ ...t, reading: false, error: message }));
     }
   }
   const cost = useMemo(() => estimatedCost(products), [products]);
   const wanted = useMemo(() => products.filter((p) => p.wanted > 0), [products]);
   const picked = wanted.filter((p) => Number(cart[p.id]) > 0);
-  const groups = useMemo(() => {
-    const map = new Map();
-    [...wanted]
-      .sort((a, b) => (a.aisle || "￿").localeCompare(b.aisle || "￿") || a.name.localeCompare(b.name))
-      .forEach((p) => {
-        const name = p.aisle || "";
-        map.set(name, [...(map.get(name) || []), p]);
-      });
-    return [...map];
-  }, [wanted]);
+  // Por secciones del súper, en el orden en que se recorre la tienda.
+  const groups = useMemo(() => groupBySection(wanted), [wanted]);
   const aisles = [...new Set(products.map((p) => p.aisle).filter(Boolean))];
   const quantities = Object.fromEntries(picked.map((p) => [p.id, cart[p.id]]));
 
@@ -112,7 +104,7 @@ export default function ShoppingList({ products, members, user, run, scope }) {
         }
       />
       <p className="hint">
-        Escribe o dicta varios productos a la vez. La cantidad es opcional.
+        Escribid o dictad varios productos a la vez. La cantidad es opcional.
       </p>
       <div className="ticket-bar">
         <input
@@ -190,20 +182,18 @@ export default function ShoppingList({ products, members, user, run, scope }) {
       {cost && (
         <p className="hint">
           Coste aproximado de la lista: {money.format(cost.total)}
-          {cost.missing > 0 ? ` (faltan precios de ${cost.missing})` : ""}, según tus últimos tickets.
+          {cost.missing > 0 ? ` (faltan precios de ${cost.missing})` : ""}, según vuestros últimos tickets.
         </p>
       )}
 
       {!wanted.length && (
         <div className="list">
-          <p className="empty">La lista está vacía. Añade lo que haga falta arriba.</p>
+          <p className="empty">La lista está vacía. Añadid lo que haga falta arriba.</p>
         </div>
       )}
       {groups.map(([aisle, rows]) => (
-        <section key={aisle || "sin-pasillo"}>
-          {(aisle || groups.length > 1) && (
-            <div className="list-title">{aisle || "Otros"}</div>
-          )}
+        <section key={aisle}>
+          {(aisle !== otherSection || groups.length > 1) && <div className="list-title">{aisle}</div>}
           <ul className="list">
             {rows.map((p) => {
               const inCart = Number(cart[p.id]) > 0;
@@ -224,7 +214,6 @@ export default function ShoppingList({ products, members, user, run, scope }) {
                     <strong>{p.name}</strong>
                     <small>
                       {[
-                        locations[p.location],
                         p.unit !== "unidades" && p.unit,
                         p.stock > 0 && p.stock + " en casa",
                         priceText(p),

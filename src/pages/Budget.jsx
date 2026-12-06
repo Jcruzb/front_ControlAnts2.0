@@ -47,8 +47,20 @@ import {
 import { getTodayLocalDate } from "../utils/date";
 import { getPayerDisplayName } from "../utils/payers";
 import { buildMonthlyBudgetSummary } from "../utils/budgetSummary";
+import PaymentGroups from "../components/budget/PaymentGroups";
 import {
+  buildPaymentRow,
+  DEFAULT_PAYMENT_SORT,
+  getPaymentState,
+  groupPayments,
   formatDifference,
+  formatEuros,
+  formatMoney,
+  isPendingState,
+  resolveDueDate,
+  summarizePending,
+} from "../utils/budgetList";
+import {
   getPaidAmount,
   getPaymentStatus,
   getPendingAmount,
@@ -232,17 +244,6 @@ function formatBudgetDisplayDate(value) {
   }).format(date);
 }
 
-function getBudgetPaymentState(item) {
-  if (item?.payment_status) return item.payment_status;
-  const planned = Number(item?.planned_amount || 0);
-  const spent = getPaidAmount(item);
-
-  if (spent <= 0) return "pending";
-  if (planned > 0 && spent === planned) return "covered";
-  if (planned > 0 && spent > planned) return "exceeded";
-  return "partially_paid";
-}
-
 function getBudgetPaymentStateLabel(state) {
   switch (state) {
     case "pending": return "Pendiente";
@@ -252,21 +253,6 @@ function getBudgetPaymentStateLabel(state) {
     case "completed": return "Completado";
     default:
       return "Todos";
-  }
-}
-
-function getBudgetPaymentStateRank(state) {
-  switch (state) {
-    case "pending":
-      return 0;
-    case "partially_paid":
-      return 1;
-    case "covered":
-      return 2;
-    case "exceeded": return 3;
-    case "completed": return 4;
-    default:
-      return 3;
   }
 }
 
@@ -330,7 +316,7 @@ function VariableExpenseItem({ expense, categoryMap }) {
             Variable
           </span>
           <p className="text-sm font-semibold text-white sm:mt-2">
-            {Number(expense?.amount || 0).toFixed(2)} €
+            {formatMoney(expense?.amount)}
           </p>
         </div>
       </div>
@@ -342,6 +328,7 @@ export default function Budget() {
   const { profile } = useAuth();
   const canManagePlans = profile?.role === "admin";
   const {
+    currentMonth,
     currentYear,
     goNextMonth,
     goPrevMonth,
@@ -363,6 +350,10 @@ export default function Budget() {
   const [expenseCategories, setExpenseCategories] = useState([]);
   const [payers, setPayers] = useState([]);
   const [payersError, setPayersError] = useState(null);
+  // Día de cobro de cada pago fijo (id -> día): /budget/ no lo trae.
+  const [recurringDueDays, setRecurringDueDays] = useState({});
+  // «Hoy» se renueva al volver a la app: decide qué pagos están vencidos.
+  const [today, setToday] = useState(getTodayLocalDate);
 
   const [incomes, setIncomes] = useState([]);
   const [incomesLoading, setIncomesLoading] = useState(true);
@@ -381,7 +372,7 @@ export default function Budget() {
   const [createPlanLoading, setCreatePlanLoading] = useState(false);
   const [editingIncomePlan, setEditingIncomePlan] = useState(null);
   const [budgetSearch, setBudgetSearch] = useState("");
-  const [budgetSort, setBudgetSort] = useState("payment_asc");
+  const [budgetSort, setBudgetSort] = useState(DEFAULT_PAYMENT_SORT);
   const [budgetFilter, setBudgetFilter] = useState("all");
   const [budgetTypeFilter, setBudgetTypeFilter] = useState("all");
   const [budgetCategoryFilter, setBudgetCategoryFilter] = useState("all");
@@ -602,6 +593,39 @@ export default function Budget() {
   }, [fetchBudget, fetchIncomePlanMonth, fetchIncomes, fetchBudgetExpenses]);
 
   useEffect(() => {
+    const refreshToday = () => setToday(getTodayLocalDate());
+    document.addEventListener("visibilitychange", refreshToday);
+    window.addEventListener("focus", refreshToday);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshToday);
+      window.removeEventListener("focus", refreshToday);
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    recurringPaymentsService
+      .getAll()
+      .then((response) => {
+        if (!alive) return;
+        const days = {};
+        unwrapCollectionResponse(response).forEach((payment) => {
+          if (payment?.id != null && payment.due_day != null) {
+            days[payment.id] = payment.due_day;
+          }
+        });
+        setRecurringDueDays(days);
+      })
+      .catch((fetchError) => {
+        // Sin días de cobro la lista sigue funcionando, solo que sin fechas.
+        console.error(fetchError);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
     setExpandedPlannedExpenseId(null);
     setExpandedRecurringExpenseId(null);
     // Never carry an income dialog into a different ledger month.
@@ -626,7 +650,7 @@ export default function Budget() {
   }) {
     const parsedAmount = parseAmount(amount);
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      throw new Error("Introduce un importe válido mayor que 0");
+      throw new Error("Introducid un importe válido mayor que 0");
     }
 
     const payload = {
@@ -1108,134 +1132,40 @@ export default function Budget() {
   const filteredPlanned = useMemo(() => {
     const normalizedSearch = budgetSearch.trim().toLowerCase();
 
-    return [...planned]
-      .filter((item) => {
-        const paymentState = getBudgetPaymentState(item);
-        const matchesFilter =
-          budgetFilter === "all" || budgetFilter === paymentState;
-        const matchesType =
-          budgetTypeFilter === "all" || budgetTypeFilter === "planned";
-        const matchesCategory =
-          budgetCategoryFilter === "all" ||
-          getBudgetItemCategoryValue(item) === budgetCategoryFilter;
-        const matchesSearch =
-          normalizedSearch.length === 0 ||
-          getBudgetItemSearchText(item, "planned").includes(normalizedSearch);
+    return planned.filter((item) => {
+      const matchesFilter =
+        budgetFilter === "all" || budgetFilter === getPaymentState(item);
+      const matchesType =
+        budgetTypeFilter === "all" || budgetTypeFilter === "planned";
+      const matchesCategory =
+        budgetCategoryFilter === "all" ||
+        getBudgetItemCategoryValue(item) === budgetCategoryFilter;
+      const matchesSearch =
+        normalizedSearch.length === 0 ||
+        getBudgetItemSearchText(item, "planned").includes(normalizedSearch);
 
-        return matchesFilter && matchesType && matchesCategory && matchesSearch;
-      })
-      .sort((a, b) => {
-        const aState = getBudgetPaymentState(a);
-        const bState = getBudgetPaymentState(b);
-
-        switch (budgetSort) {
-          case "amount_asc":
-            return Number(a.planned_amount || 0) - Number(b.planned_amount || 0);
-          case "amount_desc":
-            return Number(b.planned_amount || 0) - Number(a.planned_amount || 0);
-          case "name_asc":
-            return getBudgetItemLabel(a, "planned").localeCompare(
-              getBudgetItemLabel(b, "planned"),
-              "es"
-            );
-          case "name_desc":
-            return getBudgetItemLabel(b, "planned").localeCompare(
-              getBudgetItemLabel(a, "planned"),
-              "es"
-            );
-          case "payment_desc":
-            return (
-              getBudgetPaymentStateRank(bState) - getBudgetPaymentStateRank(aState) ||
-              getBudgetItemLabel(a, "planned").localeCompare(
-                getBudgetItemLabel(b, "planned"),
-                "es"
-              )
-            );
-          case "payment_asc":
-          default:
-            return (
-              getBudgetPaymentStateRank(aState) - getBudgetPaymentStateRank(bState) ||
-              getBudgetItemLabel(a, "planned").localeCompare(
-                getBudgetItemLabel(b, "planned"),
-                "es"
-              )
-            );
-        }
-      });
-  }, [
-    budgetCategoryFilter,
-    budgetFilter,
-    budgetSearch,
-    budgetSort,
-    budgetTypeFilter,
-    planned,
-  ]);
+      return matchesFilter && matchesType && matchesCategory && matchesSearch;
+    });
+  }, [budgetCategoryFilter, budgetFilter, budgetSearch, budgetTypeFilter, planned]);
 
   const filteredRecurring = useMemo(() => {
     const normalizedSearch = budgetSearch.trim().toLowerCase();
 
-    return [...recurring]
-      .filter((item) => {
-        const paymentState = getBudgetPaymentState(item);
-        const matchesFilter =
-          budgetFilter === "all" || budgetFilter === paymentState;
-        const matchesType =
-          budgetTypeFilter === "all" || budgetTypeFilter === "fixed";
-        const matchesCategory =
-          budgetCategoryFilter === "all" ||
-          getBudgetItemCategoryValue(item) === budgetCategoryFilter;
-        const matchesSearch =
-          normalizedSearch.length === 0 ||
-          getBudgetItemSearchText(item, "recurring").includes(normalizedSearch);
+    return recurring.filter((item) => {
+      const matchesFilter =
+        budgetFilter === "all" || budgetFilter === getPaymentState(item);
+      const matchesType =
+        budgetTypeFilter === "all" || budgetTypeFilter === "fixed";
+      const matchesCategory =
+        budgetCategoryFilter === "all" ||
+        getBudgetItemCategoryValue(item) === budgetCategoryFilter;
+      const matchesSearch =
+        normalizedSearch.length === 0 ||
+        getBudgetItemSearchText(item, "recurring").includes(normalizedSearch);
 
-        return matchesFilter && matchesType && matchesCategory && matchesSearch;
-      })
-      .sort((a, b) => {
-        const aState = getBudgetPaymentState(a);
-        const bState = getBudgetPaymentState(b);
-
-        switch (budgetSort) {
-          case "amount_asc":
-            return Number(a.planned_amount || 0) - Number(b.planned_amount || 0);
-          case "amount_desc":
-            return Number(b.planned_amount || 0) - Number(a.planned_amount || 0);
-          case "name_asc":
-            return getBudgetItemLabel(a, "recurring").localeCompare(
-              getBudgetItemLabel(b, "recurring"),
-              "es"
-            );
-          case "name_desc":
-            return getBudgetItemLabel(b, "recurring").localeCompare(
-              getBudgetItemLabel(a, "recurring"),
-              "es"
-            );
-          case "payment_desc":
-            return (
-              getBudgetPaymentStateRank(bState) - getBudgetPaymentStateRank(aState) ||
-              getBudgetItemLabel(a, "recurring").localeCompare(
-                getBudgetItemLabel(b, "recurring"),
-                "es"
-              )
-            );
-          case "payment_asc":
-          default:
-            return (
-              getBudgetPaymentStateRank(aState) - getBudgetPaymentStateRank(bState) ||
-              getBudgetItemLabel(a, "recurring").localeCompare(
-                getBudgetItemLabel(b, "recurring"),
-                "es"
-              )
-            );
-        }
-      });
-  }, [
-    budgetCategoryFilter,
-    budgetFilter,
-    budgetSearch,
-    budgetSort,
-    budgetTypeFilter,
-    recurring,
-  ]);
+      return matchesFilter && matchesType && matchesCategory && matchesSearch;
+    });
+  }, [budgetCategoryFilter, budgetFilter, budgetSearch, budgetTypeFilter, recurring]);
 
   const filteredVariableExpenses = useMemo(() => {
     const normalizedSearch = budgetSearch.trim().toLowerCase();
@@ -1275,12 +1205,137 @@ export default function Budget() {
     variableExpenses,
   ]);
 
+  const paymentGroups = useMemo(() => {
+    const rows = [
+      ...filteredPlanned.map((item) =>
+        buildPaymentRow({
+          key: `planned-${item.id}`,
+          type: "planned",
+          item,
+          label: getBudgetItemLabel(item, "planned"),
+          dueDate: resolveDueDate(item, { window: periodWindow }),
+        })
+      ),
+      ...filteredRecurring.map((item) =>
+        buildPaymentRow({
+          key: `recurring-${item.id}`,
+          type: "recurring",
+          item,
+          label: getBudgetItemLabel(item, "recurring"),
+          dueDate: resolveDueDate(item, {
+            window: periodWindow,
+            dueDays: recurringDueDays,
+          }),
+        })
+      ),
+      ...filteredVariableExpenses.map((expense, index) =>
+        buildPaymentRow({
+          key: getExpenseIdentity(expense, index),
+          type: "variable",
+          item: expense,
+          label: getExpenseDisplayName(expense),
+        })
+      ),
+    ];
+
+    return groupPayments(rows, { today, sort: budgetSort });
+  }, [
+    budgetSort,
+    filteredPlanned,
+    filteredRecurring,
+    filteredVariableExpenses,
+    periodWindow,
+    recurringDueDays,
+    today,
+  ]);
+  // Lo que falta por pagar en el mes, sin filtros: lo usan el resumen de
+  // arriba y el aviso de «Todo pagado».
+  const pendingOverview = useMemo(
+    () => summarizePending([...planned, ...recurring]),
+    [planned, recurring]
+  );
+  const allPaidLabel =
+    pendingOverview.plannedCount > 0 && pendingOverview.count === 0
+      ? year === currentYear && month === currentMonth
+        ? "Todo pagado este mes"
+        : `Todo pagado en ${monthLabel.toLowerCase()}`
+      : null;
+  const hasNarrowingBudgetFilters =
+    budgetSearch.trim().length > 0 ||
+    budgetFilter !== "all" ||
+    budgetTypeFilter !== "all" ||
+    budgetCategoryFilter !== "all";
+  // Con un filtro que no puede dar pendientes no hace falta decir que no hay.
+  const showNoPendingNote =
+    hasNarrowingBudgetFilters &&
+    pendingOverview.count > 0 &&
+    (budgetFilter === "all" || isPendingState(budgetFilter)) &&
+    budgetTypeFilter !== "variable";
+
+  function goToPendingPayments(event) {
+    event.preventDefault();
+    setBudgetView("expenses");
+    // Tras pintar la vista de gastos: desplazar y dejar el foco en el título.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const target =
+          document.getElementById("budget-pending-title") ||
+          document.getElementById("budget-payments");
+        if (!target) return;
+        const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+        target.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+        target.focus?.({ preventScroll: true });
+      });
+    });
+  }
+
+  function renderPaymentRow(row) {
+    if (row.type === "variable") {
+      return <VariableExpenseItem expense={row.item} categoryMap={expenseCategoryMap} />;
+    }
+
+    const { item, type } = row;
+    const isPlanned = type === "planned";
+    const expandedId = isPlanned ? expandedPlannedExpenseId : expandedRecurringExpenseId;
+    const setExpandedId = isPlanned
+      ? setExpandedPlannedExpenseId
+      : setExpandedRecurringExpenseId;
+
+    return (
+      <BudgetItem
+        type={type}
+        item={item}
+        icon={isPlanned ? "🛒" : "🔁"}
+        isExpanded={expandedId === String(item.id)}
+        onToggle={(selectedItem) =>
+          setExpandedId((current) =>
+            current === String(selectedItem.id) ? null : String(selectedItem.id)
+          )
+        }
+        onQuickAddSubmit={handleQuickAddSubmit}
+        onQuickPayTotal={openQuickPayTotal}
+        onQuickRevertTotal={handleQuickRevertPlannedExpense}
+        canQuickRevert={Boolean(getQuickPayExpenseForItem(item, type))}
+        quickActionLoading={
+          activeQuickBudgetAction?.id === `${type}-${item.id}`
+            ? activeQuickBudgetAction.type
+            : null
+        }
+        budgetYear={year}
+        budgetMonth={month}
+        onOpenDetails={openBudgetItemDetail}
+        payers={payers}
+        payersError={payersError}
+      />
+    );
+  }
+
   const visibleBudgetItems =
     filteredPlanned.length + filteredRecurring.length + filteredVariableExpenses.length;
   const totalBudgetItems = planned.length + recurring.length + variableExpenses.length;
   const hasActiveBudgetFilters =
     budgetSearch.trim().length > 0 ||
-    budgetSort !== "payment_asc" ||
+    budgetSort !== DEFAULT_PAYMENT_SORT ||
     budgetFilter !== "all" ||
     budgetTypeFilter !== "all" ||
     budgetCategoryFilter !== "all";
@@ -1352,12 +1407,12 @@ export default function Budget() {
     const dueDay = payload.dueDay ? Number(payload.dueDay) : null;
 
     if (!categoryId) {
-      setCreatePlanError("Debes seleccionar una categoría");
+      setCreatePlanError("Elegid una categoría");
       return;
     }
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setCreatePlanError("Introduce un importe válido mayor que 0");
+      setCreatePlanError("Introducid un importe válido mayor que 0");
       return;
     }
 
@@ -1400,7 +1455,7 @@ export default function Budget() {
       }
 
       if (!Number.isFinite(plannedAmount) || plannedAmount <= 0) {
-        setCreatePlanError("Introduce un importe válido mayor que 0");
+        setCreatePlanError("Introducid un importe válido mayor que 0");
         return;
       }
 
@@ -1482,11 +1537,11 @@ export default function Budget() {
             {/* Una sola cifra principal; el resto, en segundo plano. */}
             <div className="min-w-0">
               <p className="break-words text-lg text-slate-300 sm:text-xl">
-                Llevas gastado{" "}
+                Lleváis gastado{" "}
                 <strong className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                  {monthlySummary.actualSpent.toFixed(2)} €
+                  {formatMoney(monthlySummary.actualSpent)}
                 </strong>{" "}
-                de {monthlySummary.adjustedPlannedBudget.toFixed(2)} €
+                de {formatMoney(monthlySummary.adjustedPlannedBudget)}
               </p>
               <div
                 className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-white/10"
@@ -1505,12 +1560,25 @@ export default function Budget() {
               </div>
               <p className="mt-3 text-sm text-slate-400">
                 {monthlySummary.adjustedPlannedBudget - monthlySummary.actualSpent >= 0
-                  ? `Te quedan ${(monthlySummary.adjustedPlannedBudget - monthlySummary.actualSpent).toFixed(2)} € del presupuesto`
-                  : `Te has pasado ${(monthlySummary.actualSpent - monthlySummary.adjustedPlannedBudget).toFixed(2)} €`}
+                  ? `Os quedan ${formatMoney(monthlySummary.adjustedPlannedBudget - monthlySummary.actualSpent)} del presupuesto`
+                  : `Os habéis pasado ${formatMoney(monthlySummary.actualSpent - monthlySummary.adjustedPlannedBudget)}`}
                 {monthlySummary.unplannedSpent > 0
-                  ? ` · ${monthlySummary.unplannedSpent.toFixed(2)} € fuera de lo previsto`
+                  ? ` · ${formatMoney(monthlySummary.unplannedSpent)} fuera de lo previsto`
                   : ""}
               </p>
+              {pendingOverview.count > 0 ? (
+                <a
+                  href="#budget-pending-title"
+                  onClick={goToPendingPayments}
+                  className="mt-1 inline-flex min-h-[44px] max-w-full items-center gap-1.5 break-words text-sm font-medium text-[color:var(--accent-ink)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--accent)]"
+                >
+                  <span className="min-w-0">
+                    Faltan por pagar {formatEuros(pendingOverview.totalCents)} ·{" "}
+                    {pendingOverview.count === 1 ? "1 pago" : `${pendingOverview.count} pagos`}
+                  </span>
+                  <span aria-hidden="true">↓</span>
+                </a>
+              ) : null}
             </div>
 
             <details className="group min-w-0">
@@ -1525,10 +1593,10 @@ export default function Budget() {
                   Ingresos
                 </MetricLabel>
                 <p className="mt-2 break-words text-2xl font-semibold tracking-tight text-emerald-100">
-                  {monthlySummary.plannedIncome.toFixed(2)} €
+                  {formatMoney(monthlySummary.plannedIncome)}
                 </p>
                 <p className="mt-3 break-words text-xs leading-relaxed text-emerald-100/80">
-                  {monthlySummary.registeredIncome.toFixed(2)} € recibidos · {monthlySummary.pendingPlannedIncome.toFixed(2)} € pendientes
+                  {formatMoney(monthlySummary.registeredIncome)} recibidos · {formatMoney(monthlySummary.pendingPlannedIncome)} pendientes
                 </p>
               </div>
               <div className="min-w-0 rounded-[28px] border border-blue-300/20 bg-blue-500/[0.08] p-4">
@@ -1539,16 +1607,16 @@ export default function Budget() {
                   <div className="min-w-0">
                     <p className="text-xs text-blue-100">Presupuestados</p>
                     <p className="mt-2 break-words text-2xl font-semibold tracking-tight text-blue-50">
-                      {monthlySummary.adjustedPlannedBudget.toFixed(2)} €
+                      {formatMoney(monthlySummary.adjustedPlannedBudget)}
                     </p>
                     <p className="mt-3 break-words text-xs leading-relaxed text-blue-100/80">
-                      {monthlySummary.plannedPaid.toFixed(2)} € pagados · {monthlySummary.pendingPlannedExpenses.toFixed(2)} € pendientes
+                      {formatMoney(monthlySummary.plannedPaid)} pagados · {formatMoney(monthlySummary.pendingPlannedExpenses)} pendientes
                     </p>
                   </div>
                   <div className="min-w-0 border-t border-white/10 pt-4 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
                     <p className="text-xs text-slate-300">No presupuestados</p>
                     <p className="mt-2 break-words text-2xl font-semibold tracking-tight text-white">
-                      {monthlySummary.unplannedSpent.toFixed(2)} €
+                      {formatMoney(monthlySummary.unplannedSpent)}
                     </p>
                     <p className="mt-3 break-words text-xs leading-relaxed text-slate-300">
                       Gastados fuera del presupuesto
@@ -1561,7 +1629,7 @@ export default function Budget() {
                   Balance
                 </MetricLabel>
                 <p className={`mt-2 break-words text-2xl font-semibold tracking-tight ${monthlySummary.projectedBalance >= 0 ? "text-emerald-100" : "text-red-100"}`}>
-                  {monthlySummary.projectedBalance.toFixed(2)} €
+                  {formatMoney(monthlySummary.projectedBalance)}
                 </p>
                 <p className="mt-3 break-words text-xs leading-relaxed text-slate-300">
                   Disponible previsto al finalizar el mes
@@ -1624,57 +1692,7 @@ export default function Budget() {
             : ""
         }`}
       >
-        <div className="space-y-6">
-          {budgetView === "expenses" ? (
-            <ListControls
-              searchValue={budgetSearch}
-              onSearchChange={setBudgetSearch}
-              searchPlaceholder="Buscar por categoría o nombre"
-              sortValue={budgetSort}
-              onSortChange={setBudgetSort}
-              sortOptions={[
-                { value: "payment_asc", label: "Pago: pendiente primero" },
-                { value: "payment_desc", label: "Pago: pagado primero" },
-                { value: "amount_desc", label: "Importe: mayor a menor" },
-                { value: "amount_asc", label: "Importe: menor a mayor" },
-                { value: "name_asc", label: "Nombre: A-Z" },
-                { value: "name_desc", label: "Nombre: Z-A" },
-              ]}
-              filterValue={budgetFilter}
-              onFilterChange={setBudgetFilter}
-              filterOptions={[
-                { value: "all", label: "Todos" },
-                { value: "pending", label: getBudgetPaymentStateLabel("pending") },
-                { value: "partially_paid", label: getBudgetPaymentStateLabel("partially_paid") },
-                { value: "covered", label: getBudgetPaymentStateLabel("covered") },
-                { value: "exceeded", label: getBudgetPaymentStateLabel("exceeded") },
-                { value: "completed", label: getBudgetPaymentStateLabel("completed") },
-              ]}
-              extraSelectValue={budgetCategoryFilter}
-              onExtraSelectChange={setBudgetCategoryFilter}
-              extraSelectLabel="Categoria"
-              extraSelectOptions={budgetCategoryOptions}
-              secondarySelectValue={budgetTypeFilter}
-              onSecondarySelectChange={setBudgetTypeFilter}
-              secondarySelectLabel="Tipo"
-              secondarySelectOptions={[
-                { value: "all", label: "Todos los tipos" },
-                { value: "planned", label: "Planificados" },
-                { value: "fixed", label: "Fijos" },
-                { value: "variable", label: "Variables" },
-              ]}
-              resultsCount={visibleBudgetItems}
-              totalCount={totalBudgetItems}
-              hasActiveFilters={hasActiveBudgetFilters}
-              onClearFilters={() => {
-                setBudgetSearch("");
-                setBudgetSort("payment_asc");
-                setBudgetFilter("all");
-                setBudgetTypeFilter("all");
-                setBudgetCategoryFilter("all");
-              }}
-            />
-          ) : null}
+        <div className="min-w-0 space-y-6">
 
           <section
             className={`min-w-0 max-w-full overflow-hidden rounded-[32px] border border-white/8 bg-white/[0.04] p-4 shadow-[0_18px_40px_rgba(0,0,0,0.22)] sm:p-6 ${
@@ -1710,7 +1728,7 @@ export default function Budget() {
                   Total ingresos
                 </p>
                 <p className="mt-2 break-words text-2xl font-semibold tracking-tight text-white">
-                  {totalIncome.toFixed(2)} €
+                  {formatMoney(totalIncome)}
                 </p>
               </div>
               <div
@@ -1722,7 +1740,7 @@ export default function Budget() {
                   Balance real
                 </p>
                 <p className="mt-2 break-words text-2xl font-semibold tracking-tight">
-                  {monthlySummary.balance.toFixed(2)} €
+                  {formatMoney(monthlySummary.balance)}
                 </p>
               </div>
               <div className="min-w-0 rounded-[28px] border border-white/8 bg-black/20 p-4">
@@ -1730,7 +1748,7 @@ export default function Budget() {
                   Planificado
                 </p>
                 <p className="mt-2 break-words text-2xl font-semibold tracking-tight text-white">
-                  {total_planned} €
+                  {formatMoney(total_planned)}
                 </p>
               </div>
             </div>
@@ -1774,7 +1792,7 @@ export default function Budget() {
                         </div>
                       </div>
                       <div className="shrink-0 text-right text-sm font-semibold text-emerald-300">
-                        + {parseFloat(income.amount).toFixed(2)} €
+                        + {formatMoney(income.amount)}
                       </div>
                     </li>
                   ))}
@@ -1783,144 +1801,67 @@ export default function Budget() {
             </div>
           </section>
 
-          <section
-            className={`space-y-3 ${
-              budgetView === "expenses" ? "" : "hidden"
-            }`}
-          >
-            <div className="flex min-w-0 items-center justify-between">
-              <div className="min-w-0">
-                <p className="text-[11px] uppercase tracking-[0.24em] text-slate-500">
-                  Gastos planificados
-                </p>
-                <h2 className="mt-2 break-words text-2xl font-semibold tracking-tight text-white">
-                  Control por partidas
-                </h2>
-              </div>
-            </div>
-            {filteredPlanned.length > 0 ? (
-              <div className="space-y-3">
-                {filteredPlanned.map((item) => {
-                  const reversibleExpense = getQuickPayExpenseForItem(item, "planned");
-                  const itemActionKey = `planned-${item.id}`;
-
-                  return (
-                  <BudgetItem
-                    key={`planned-${item.id}`}
-                    type="planned"
-                    item={item}
-                    icon="🛒"
-                    isExpanded={expandedPlannedExpenseId === String(item.id)}
-                    onToggle={(selectedItem) =>
-                      setExpandedPlannedExpenseId((current) =>
-                        current === String(selectedItem.id)
-                          ? null
-                          : String(selectedItem.id)
-                      )
-                    }
-                    onQuickAddSubmit={handleQuickAddSubmit}
-                    onQuickPayTotal={openQuickPayTotal}
-                    onQuickRevertTotal={handleQuickRevertPlannedExpense}
-                    canQuickRevert={Boolean(reversibleExpense)}
-                    quickActionLoading={
-                      activeQuickBudgetAction?.id === itemActionKey
-                        ? activeQuickBudgetAction.type
-                        : null
-                    }
-                    budgetYear={year}
-                    budgetMonth={month}
-                    onOpenDetails={openBudgetItemDetail}
-                    payers={payers}
-                    payersError={payersError}
-                  />
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="rounded-[28px] border border-dashed border-white/10 bg-black/20 p-5 text-sm text-slate-400">
-                No hay partidas planificadas con estos filtros.
-              </div>
-            )}
-          </section>
-
-          {(recurring.length > 0 || variableExpenses.length > 0) &&
-          budgetView === "expenses" ? (
-            <section className="space-y-3">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.24em] text-slate-500">
-                  Fijos y variables
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">
-                  Pagos del mes
-                </h2>
-              </div>
-              <div className="space-y-3">
-                {filteredRecurring.length > 0 || filteredVariableExpenses.length > 0 ? (
-                  <>
-                    {filteredRecurring.length > 0 ? (
-                      <div className="space-y-3">
-                        {filteredRecurring.map((item) => {
-                          const reversibleExpense = getQuickPayExpenseForItem(item, "recurring");
-                          const itemActionKey = `recurring-${item.id}`;
-
-                          return (
-                            <BudgetItem
-                              key={`recurring-${item.id}`}
-                              type="recurring"
-                              item={item}
-                              icon="🔁"
-                              isExpanded={expandedRecurringExpenseId === String(item.id)}
-                              onToggle={(selectedItem) =>
-                                setExpandedRecurringExpenseId((current) =>
-                                  current === String(selectedItem.id)
-                                    ? null
-                                    : String(selectedItem.id)
-                                )
-                              }
-                              onQuickAddSubmit={handleQuickAddSubmit}
-                              onQuickPayTotal={openQuickPayTotal}
-                              onQuickRevertTotal={handleQuickRevertPlannedExpense}
-                              canQuickRevert={Boolean(reversibleExpense)}
-                              quickActionLoading={
-                                activeQuickBudgetAction?.id === itemActionKey
-                                  ? activeQuickBudgetAction.type
-                                  : null
-                              }
-                              budgetYear={year}
-                              budgetMonth={month}
-                              onOpenDetails={openBudgetItemDetail}
-                              payers={payers}
-                              payersError={payersError}
-                            />
-                          );
-                        })}
-                      </div>
-                    ) : null}
-
-                    {filteredVariableExpenses.length > 0 ? (
-                      <div className="space-y-3">
-                        {filteredRecurring.length > 0 ? (
-                          <p className="px-1 pt-2 text-[11px] uppercase tracking-[0.2em] text-slate-500">
-                            Gastos variables
-                          </p>
-                        ) : null}
-                        {filteredVariableExpenses.map((expense, index) => (
-                          <VariableExpenseItem
-                            key={getExpenseIdentity(expense, index)}
-                            expense={expense}
-                            categoryMap={expenseCategoryMap}
-                          />
-                        ))}
-                      </div>
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="rounded-[28px] border border-dashed border-white/10 bg-black/20 p-5 text-sm text-slate-400">
-                    No hay pagos del mes con estos filtros.
-                  </div>
-                )}
-              </div>
-            </section>
+          {budgetView === "expenses" ? (
+            <PaymentGroups
+              groups={paymentGroups}
+              noPayments={totalBudgetItems === 0}
+              noMatches={visibleBudgetItems === 0}
+              allPaidLabel={allPaidLabel}
+              showNoPendingNote={showNoPendingNote}
+              filtersActive={hasNarrowingBudgetFilters}
+              paidFilterChosen={budgetFilter !== "all" && !isPendingState(budgetFilter)}
+              renderRow={renderPaymentRow}
+              filters={
+                <ListControls
+                  searchValue={budgetSearch}
+                  onSearchChange={setBudgetSearch}
+                  searchPlaceholder="Buscar por categoría o nombre"
+                  sortValue={budgetSort}
+                  onSortChange={setBudgetSort}
+                  sortOptions={[
+                    { value: DEFAULT_PAYMENT_SORT, label: "Fecha: lo más urgente primero" },
+                    { value: "payment_desc", label: "Estado: a medias primero" },
+                    { value: "amount_desc", label: "Importe: mayor a menor" },
+                    { value: "amount_asc", label: "Importe: menor a mayor" },
+                    { value: "name_asc", label: "Nombre: A-Z" },
+                    { value: "name_desc", label: "Nombre: Z-A" },
+                  ]}
+                  filterValue={budgetFilter}
+                  onFilterChange={setBudgetFilter}
+                  filterOptions={[
+                    { value: "all", label: "Todos" },
+                    { value: "pending", label: getBudgetPaymentStateLabel("pending") },
+                    { value: "partially_paid", label: getBudgetPaymentStateLabel("partially_paid") },
+                    { value: "covered", label: getBudgetPaymentStateLabel("covered") },
+                    { value: "exceeded", label: getBudgetPaymentStateLabel("exceeded") },
+                    { value: "completed", label: getBudgetPaymentStateLabel("completed") },
+                  ]}
+                  extraSelectValue={budgetCategoryFilter}
+                  onExtraSelectChange={setBudgetCategoryFilter}
+                  extraSelectLabel="Categoria"
+                  extraSelectOptions={budgetCategoryOptions}
+                  secondarySelectValue={budgetTypeFilter}
+                  onSecondarySelectChange={setBudgetTypeFilter}
+                  secondarySelectLabel="Tipo"
+                  secondarySelectOptions={[
+                    { value: "all", label: "Todos los tipos" },
+                    { value: "planned", label: "Planificados" },
+                    { value: "fixed", label: "Fijos" },
+                    { value: "variable", label: "Variables" },
+                  ]}
+                  resultsCount={visibleBudgetItems}
+                  totalCount={totalBudgetItems}
+                  hasActiveFilters={hasActiveBudgetFilters}
+                  onClearFilters={() => {
+                    setBudgetSearch("");
+                    setBudgetSort(DEFAULT_PAYMENT_SORT);
+                    setBudgetFilter("all");
+                    setBudgetTypeFilter("all");
+                    setBudgetCategoryFilter("all");
+                  }}
+                />
+              }
+            />
           ) : null}
         </div>
 
@@ -1935,7 +1876,7 @@ export default function Budget() {
                   Cobros del mes
                 </h2>
                 <p className="mt-1 text-sm text-slate-400">
-                  Registra lo cobrado sin cambiar el importe previsto de los próximos meses.
+                  Registrad lo cobrado sin cambiar el importe previsto de los próximos meses.
                 </p>
               </div>
               <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:items-end">
@@ -2011,7 +1952,7 @@ export default function Budget() {
               </p>
               <p className="mt-2 text-base font-medium">
                 Gastos no planificados este mes:{" "}
-                <strong>{unplannedExpensesTotal.toFixed(2)} €</strong>
+                <strong>{formatMoney(unplannedExpensesTotal)}</strong>
               </p>
             </section>
           )}
@@ -2085,11 +2026,11 @@ export default function Budget() {
                 },
                 {
                   label: "Pagado",
-                  value: `${getPaidAmount(budgetDetailState.item).toFixed(2)} €`,
+                  value: formatMoney(getPaidAmount(budgetDetailState.item)),
                 },
                 {
                   label: "Por pagar",
-                  value: `${getPendingAmount(budgetDetailState.item).toFixed(2)} €`,
+                  value: formatMoney(getPendingAmount(budgetDetailState.item)),
                 },
                 {
                   label: "Estado",
@@ -2159,7 +2100,7 @@ export default function Budget() {
         title={monthStatusAction.isCompleted ? "¿Cerrar el pago de este mes?" : "¿Reabrir este pago?"}
         description={
           monthStatusAction.isCompleted
-            ? `Ya no aparecerá importe pendiente para ${monthLabel.toLowerCase()}, aunque el pago real sea menor que el planificado. El gasto presupuestado y el balance previsto se ajustarán a lo realmente pagado. Podrás reabrirlo después.`
+            ? `Ya no aparecerá importe pendiente para ${monthLabel.toLowerCase()}, aunque el pago real sea menor que el planificado. El gasto presupuestado y el balance previsto se ajustarán a lo realmente pagado. Podréis reabrirlo después.`
             : `Volverá a mostrarse como pendiente cualquier diferencia entre lo planificado y lo pagado en ${monthLabel.toLowerCase()}. El gasto presupuestado y el balance previsto volverán a usar el importe planificado.`
         }
         confirmLabel={monthStatusAction.isCompleted ? "Cerrar pago del mes" : "Reabrir pago"}

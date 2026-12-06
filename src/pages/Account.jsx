@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import PeriodSettingsCard from "../components/PeriodSettingsCard";
 import AccountsCard from "../components/AccountsCard";
+import NameCard from "../components/NameCard";
 import {
   changePassword,
   getAuthErrorMessage,
@@ -73,12 +75,10 @@ function FieldError({ children }) {
 }
 
 export default function Account() {
-  const { family, profile, syncSession, user } = useAuth();
+  const { family, profile, syncSession, updateUser, user } = useAuth();
 
   const [profileForm, setProfileForm] = useState({
     username: "",
-    first_name: "",
-    last_name: "",
     email: "",
   });
   const [profileLoading, setProfileLoading] = useState(true);
@@ -111,13 +111,12 @@ export default function Account() {
           return;
         }
 
-        syncSession(data);
+        // Solo se sustituye la sesión si llega completa; nunca con un cuerpo parcial.
+        if (data?.authenticated && data?.user) syncSession(data);
 
-        const nextUser = data?.user ?? {};
+        const nextUser = data?.user ?? data ?? {};
         setProfileForm({
           username: nextUser.username || user?.username || "",
-          first_name: nextUser.first_name || "",
-          last_name: nextUser.last_name || "",
           email: nextUser.email || "",
         });
       } catch (error) {
@@ -171,23 +170,19 @@ export default function Account() {
     try {
       setProfileSaving(true);
 
-      const payload = {
-        first_name: profileForm.first_name.trim(),
-        last_name: profileForm.last_name.trim(),
-        email: profileForm.email.trim(),
-      };
+      // El nombre se guarda en «Tu nombre» (NameCard); aquí, solo el correo.
+      const payload = { email: profileForm.email.trim() };
 
       const data = await updateMe(payload);
-      syncSession(data);
+      const nextUser = data?.user ?? data ?? {};
+      if (data?.authenticated && data?.user) syncSession(data);
+      else updateUser({ email: nextUser.email ?? payload.email });
 
-      const nextUser = data?.user ?? {};
       setProfileForm({
         username: nextUser.username || profileForm.username,
-        first_name: nextUser.first_name || "",
-        last_name: nextUser.last_name || "",
-        email: nextUser.email || "",
+        email: nextUser.email ?? payload.email,
       });
-      setProfileSuccess("Tus datos personales se actualizaron correctamente.");
+      setProfileSuccess("Correo guardado.");
     } catch (error) {
       const { fieldErrors, detail } = extractFieldErrors(error);
       setProfileFieldErrors(fieldErrors);
@@ -250,8 +245,7 @@ export default function Account() {
               Mi cuenta
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-              Gestiona tus datos personales y actualiza tu contraseña sin salir
-              del entorno de la app.
+              Tu nombre, tu correo y tu contraseña.
             </p>
           </div>
 
@@ -267,13 +261,15 @@ export default function Account() {
       </header>
 
       <div className="grid gap-6 xl:grid-cols-[1.08fr_0.92fr]">
+        <NameCard />
+
         <article className="min-w-0 rounded-3xl border border-white/8 bg-white/[0.04] p-4 shadow-[0_18px_40px_rgba(0,0,0,0.22)] sm:p-6">
           <div className="mb-5 space-y-2">
             <h2 className="text-base font-semibold tracking-tight text-white sm:text-lg">
-              Datos personales
+              Usuario y correo
             </h2>
             <p className="text-sm text-slate-400">
-              Edita tu nombre, apellidos y correo electrónico.
+              El usuario es con el que entras y no se puede cambiar.
             </p>
           </div>
 
@@ -303,43 +299,9 @@ export default function Account() {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-slate-200">
-                    Nombre
-                  </label>
-                  <input
-                    type="text"
-                    autoComplete="given-name"
-                    value={profileForm.first_name}
-                    onChange={handleProfileChange("first_name")}
-                    className="mt-2 w-full rounded-[24px] border border-white/10 bg-black/20 px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-400/50"
-                    placeholder="Tu nombre"
-                  />
-                  <FieldError>
-                    {getFirstFieldError(profileFieldErrors, "first_name")}
-                  </FieldError>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-200">
-                    Apellidos
-                  </label>
-                  <input
-                    type="text"
-                    autoComplete="family-name"
-                    value={profileForm.last_name}
-                    onChange={handleProfileChange("last_name")}
-                    className="mt-2 w-full rounded-[24px] border border-white/10 bg-black/20 px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-400/50"
-                    placeholder="Tus apellidos"
-                  />
-                  <FieldError>
-                    {getFirstFieldError(profileFieldErrors, "last_name")}
-                  </FieldError>
-                </div>
-
                 <div className="sm:col-span-2">
                   <label className="block text-sm font-medium text-slate-200">
-                    Email
+                    Correo
                   </label>
                   <input
                     type="email"
@@ -355,16 +317,13 @@ export default function Account() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-slate-500">
-                  Username, familia y rol se muestran como referencia de la sesión.
-                </p>
+              <div className="flex items-center justify-end">
                 <button
                   type="submit"
                   disabled={profileSaving}
                   className="inline-flex items-center justify-center rounded-[24px] bg-blue-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-400 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {profileSaving ? "Guardando..." : "Guardar cambios"}
+                  {profileSaving ? "Guardando..." : "Guardar correo"}
                 </button>
               </div>
             </form>
@@ -455,6 +414,19 @@ export default function Account() {
         <PeriodSettingsCard canEdit={role === "admin"} />
 
         <AccountsCard canEdit={role === "admin"} />
+
+        <Link
+          to="/categories"
+          className="flex min-h-14 min-w-0 items-center justify-between gap-3 rounded-3xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-[var(--ink)] sm:px-6 xl:col-span-2"
+        >
+          <span className="min-w-0">
+            <span className="block text-base font-semibold">Categorías</span>
+            <span className="block text-sm text-[var(--muted)]">
+              Las categorías de gastos e ingresos de la casa.
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-[var(--faint)]">›</span>
+        </Link>
       </div>
     </section>
   );

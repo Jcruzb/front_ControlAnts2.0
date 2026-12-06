@@ -311,6 +311,33 @@
     font-weight: 500;
     color: var(--ink);
   }
+  /* Páginas secundarias de Dinero: mismo tipo de fila, tras una línea fina y con menos peso. */
+  .nav-minor {
+    margin-top: 2px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+  .nav-minor .nav-item {
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .who-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  /* Pantallas bajas: filas algo más compactas para que quepa toda la navegación. */
+  @media (max-height: 820px) {
+    :scope.rail {
+      gap: 2px;
+      padding-top: 14px;
+    }
+    :scope.rail .nav-item {
+      min-height: 34px;
+    }
+    :scope.rail .group-title {
+      padding-top: 8px;
+    }
+  }
   .nav-item svg {
     color: var(--accent);
     width: 20px;
@@ -848,7 +875,7 @@
     outline: 3px solid var(--accent-soft);
   }
   .quick > button {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 14px;
     border-radius: 10px;
     background: var(--accent);
@@ -952,27 +979,6 @@
   }
 
   /* ── Inicio ─────────────────────────────────────────────── */
-  .cards {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .stat {
-    display: block;
-    text-align: left;
-    background: var(--surface);
-    border-radius: var(--radius);
-    padding: 14px;
-    box-shadow: var(--shadow);
-    min-width: 0;
-  }
-  .stat .between {
-    justify-content: flex-start;
-    gap: 8px;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--muted);
-  }
   .ico {
     width: 32px;
     height: 32px;
@@ -985,29 +991,32 @@
     width: 19px;
     height: 19px;
   }
-  .mint {
-    background: var(--green-soft);
-    color: var(--green);
+  /* Barra de progreso del sistema: verde dentro de lo previsto, naranja de aviso, rojo al pasarse. */
+  .meter {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--surface-3);
+    overflow: hidden;
   }
-  .peach {
-    background: var(--orange-soft);
-    color: var(--orange);
-  }
-  .sky {
-    background: var(--accent-soft);
-    color: var(--accent-ink);
-  }
-  .lilac {
-    background: var(--purple-soft);
-    color: var(--purple);
-  }
-  .display {
+  .meter > i {
     display: block;
-    font-size: 28px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    margin: 10px 0 0;
-    font-variant-numeric: tabular-nums;
+    height: 100%;
+    min-width: 6px;
+    border-radius: inherit;
+    background: var(--accent);
+  }
+  .meter.big {
+    height: 10px;
+  }
+  .meter.big > i {
+    background: var(--green);
+  }
+  .meter.over > i {
+    background: var(--red);
+  }
+  /* Aún no se ha superado: se superará con los pagos previstos. Aviso, no rojo. */
+  .meter.big.warn > i {
+    background: var(--orange);
   }
   .columns {
     display: grid;
@@ -1034,27 +1043,6 @@
   .hero p {
     color: var(--muted);
     font-size: 15px;
-  }
-  .finance-links {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
-  }
-  .finance-links a {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 52px;
-    padding: 0 14px;
-    border-radius: 14px;
-    background: var(--surface);
-    box-shadow: var(--shadow);
-    color: var(--ink);
-    font-size: 15px;
-    font-weight: 600;
-  }
-  .finance-links a svg {
-    color: var(--accent);
   }
 
   /* ── Compra ─────────────────────────────────────────────── */
@@ -1177,14 +1165,24 @@
       display: flex;
       gap: 6px;
       overflow-x: auto;
-      padding: 2px 14px 10px;
+      /* 5 + 34 + 5 = 44 px: el área táctil de cada ficha ocupa todo el alto. */
+      padding: 5px 34px 5px 14px;
       scrollbar-width: none;
+      /* Se difumina el borde derecho: indica que hay más fichas al deslizar. */
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent);
     }
     .subnav::-webkit-scrollbar {
       display: none;
     }
     .subnav .chip {
       flex: none;
+      position: relative;
+    }
+    .subnav .chip::after {
+      content: "";
+      position: absolute;
+      inset: -5px -3px;
     }
     :scope.page {
       padding: 18px 14px calc(var(--tab) + 40px + env(safe-area-inset-bottom));
@@ -1195,16 +1193,9 @@
     .segmented button {
       padding: 0 10px;
     }
-    .cards {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
     .columns {
       grid-template-columns: 1fr;
       gap: 14px;
-    }
-    .display {
-      font-size: 24px;
     }
     :scope.tabbar {
       display: flex;

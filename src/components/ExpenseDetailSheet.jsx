@@ -120,8 +120,8 @@ export default function ExpenseDetailSheet({
                   </p>
                   <p className="mt-1 text-xs leading-5 text-slate-300">
                     {monthStatus.is_completed
-                      ? "Ya no cuenta como pendiente. Reábrelo si necesitas modificar sus movimientos."
-                      : `Puedes cerrarlo aunque no haya pagos o el total pagado sea menor que lo planificado. La diferencia de ${Number(monthStatus.difference_amount || 0).toFixed(2)} € dejará de figurar como pendiente.`}
+                      ? "Ya no cuenta como pendiente. Reabridlo si necesitáis modificar sus movimientos."
+                      : `Podéis cerrarlo aunque no haya pagos o el total pagado sea menor que lo planificado. La diferencia de ${Number(monthStatus.difference_amount || 0).toFixed(2)} € dejará de figurar como pendiente.`}
                   </p>
                 </div>
                 <button

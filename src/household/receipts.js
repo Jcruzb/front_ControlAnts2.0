@@ -30,4 +30,16 @@ export async function scanReceipt(file) {
   return api.post(root, form);
 }
 
-export { confirmBody, draftLines, estimatedCost, money, priceChange, priceText } from "./receiptHelpers";
+export {
+  confirmBody,
+  draftLines,
+  estimatedCost,
+  keepAsNew,
+  lineCandidates,
+  linkCandidate,
+  money,
+  pickProduct,
+  priceChange,
+  priceText,
+  unlinkCandidate,
+} from "./receiptHelpers";

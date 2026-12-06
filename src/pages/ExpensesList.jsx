@@ -959,7 +959,7 @@ const ExpensesWorkspace = () => {
         title={monthStatusAction.isCompleted ? "¿Cerrar el pago de este mes?" : "¿Reabrir este pago?"}
         description={
           monthStatusAction.isCompleted
-            ? `Ya no aparecerá importe pendiente para ${monthLabel.toLowerCase()}. Podrás reabrirlo después.`
+            ? `Ya no aparecerá importe pendiente para ${monthLabel.toLowerCase()}. Podréis reabrirlo después.`
             : `Volverá a mostrarse como pendiente la diferencia correspondiente a ${monthLabel.toLowerCase()}.`
         }
         confirmLabel={monthStatusAction.isCompleted ? "Cerrar pago del mes" : "Reabrir pago"}

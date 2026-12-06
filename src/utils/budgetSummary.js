@@ -61,9 +61,9 @@ export function buildMonthlyBudgetSummary({
       budget > 0 ? Math.min(Math.max((spent / budget) * 100, 0), 100) : 0,
     isOverBudget,
     statusText: isOverBudget
-      ? "Te has pasado este mes"
+      ? "Os habéis pasado este mes"
       : paymentsAreCurrent
       ? "Presupuesto y pagos al día"
-      : "Vas dentro del presupuesto",
+      : "Vais dentro del presupuesto",
   };
 }

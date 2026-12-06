@@ -97,7 +97,7 @@ export default function Checkout({
       }))
       .filter((l) => l.quantity > 0);
     if (!lines.length) {
-      setFormError("Indica cuánto has comprado de al menos un producto.");
+      setFormError("Indicad cuánto habéis comprado de al menos un producto.");
       return;
     }
     const body = { key: crypto.randomUUID(), lines };
@@ -175,7 +175,7 @@ export default function Checkout({
       <p>
         {given
           ? "Lo marcado pasará al inventario y saldrá de la lista."
-          : "Marca los productos que llevas y ajusta las unidades."}
+          : "Marcad los productos que lleváis y ajustad las unidades."}
       </p>
       <form onSubmit={review}>
         {!given && wanted.map((p) => (

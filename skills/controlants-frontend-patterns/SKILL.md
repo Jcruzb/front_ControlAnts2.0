@@ -101,6 +101,21 @@ Display name fallback:
 
 Use `getPayerDisplayName` from `src/utils/payers.js`.
 
+## Nombres de persona
+
+Para cualquier persona (miembro, pagador, usuario de la sesión) usa `getPersonName` y `getPersonInitials` de `src/utils/payers.js`. Orden: `display_name` → nombre completo → nombre de pila → y solo al final `username` o correo. El backend rellena `display_name` con el usuario cuando la persona aún no ha escrito su nombre: en ese caso se prefiere cualquier nombre real disponible. Nunca pintes `username` directamente.
+
+El nombre se edita en Cuenta (`NameCard`, `PATCH /api/auth/me/` con `first_name` y `last_name`). Tras guardar: `syncSession(data)` si llega la sesión completa; si no, `updateUser(cambios)`.
+
+## Lógica en funciones puras
+
+Ordenar, agrupar, decidir un estado o redactar una frase va en un módulo sin React (`homeStatus.js`, `moneyOverview.js`, `budgetList.js`, `products.js`, `receiptHelpers.js`) con su test en `tests/*.test.js` (`node --test`, imports con extensión `.js`). El componente solo pinta el resultado.
+
+- Dinero en céntimos enteros al sumar.
+- Toda función que reciba datos guardados tolera `null`, `undefined`, listas vacías y campos ausentes sin lanzar.
+- La fecha de hoy y el «ahora» entran como parámetro para poder probar los bordes.
+- Los textos nacen en su forma final (plural, «vosotros») en la función; no se traducen después en el componente.
+
 ## Excel Import/Export
 
 Reuse:

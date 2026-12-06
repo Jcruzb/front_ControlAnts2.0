@@ -17,7 +17,7 @@ test("resume el mes con ingresos y gasto reales sin mezclar pendientes", () => {
   assert.equal(summary.balance, 1604.89);
   assert.equal(summary.budgetDifference, -4.11);
   assert.equal(summary.isOverBudget, true);
-  assert.equal(summary.statusText, "Te has pasado este mes");
+  assert.equal(summary.statusText, "Os habéis pasado este mes");
 });
 
 test("trata la cobertura exacta como presupuesto y pagos al día", () => {
@@ -43,7 +43,7 @@ test("marca como exceso el gasto real cuando no existe presupuesto", () => {
 
   assert.equal(summary.isOverBudget, true);
   assert.equal(summary.budgetDifference, -25);
-  assert.equal(summary.statusText, "Te has pasado este mes");
+  assert.equal(summary.statusText, "Os habéis pasado este mes");
 });
 
 test("cobrar un plan no incrementa ingresos previstos ni balance previsto", () => {
