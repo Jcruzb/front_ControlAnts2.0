@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import DebtPanel from "../components/DebtPanel";
 import api, { getApiErrorMessage, unwrapCollectionResponse } from "../services/api";
 import { getCategories } from "../services/categories";
 import { getFamilyMembers } from "../services/familyMembers";
@@ -128,9 +129,10 @@ function FinancingWorkspace() {
   if (loading) return <p className="p-5 text-slate-300">Cargando financiaciones…</p>;
   if (!loaded) return <section className="p-5 text-slate-300"><h1 className="text-xl">Financiaciones no disponibles</h1><p role="alert" className="my-3 text-red-200">{error || "No se pudo consultar la deuda pendiente."}</p><button className={button} onClick={() => setReload((value) => value + 1)}>Volver a cargar</button></section>;
   return <main className="mx-auto max-w-5xl space-y-6 p-4 text-white">
-    <h1 className="text-2xl font-semibold">Tarjetas y compras financiadas</h1>
+    <DebtPanel admin={profile?.role === "admin"} />
+    <h2 className="text-xl font-semibold">Compras financiadas · módulo anterior</h2>
     <p className="text-slate-300">La compra crea deuda pendiente. Solo los pagos registrados son gastos reales. Introduce el total a devolver, incluidos intereses o comisiones acordados; no se calculan automáticamente.</p>
-    <p className="text-xl">Deuda pendiente: {money(purchases.reduce((sum, p) => sum + Number(p.outstanding_amount), 0))}</p>
+    <p className="text-xl">Pendiente de estas compras: {money(purchases.reduce((sum, p) => sum + Number(p.outstanding_amount), 0))}</p>
     {error && <p role="alert" className="rounded-xl bg-red-500/10 p-4 text-red-200">{error}</p>}
     {profile?.role === "admin" && <details className="rounded-2xl border border-white/10 p-4"><summary className="cursor-pointer font-semibold">Añadir tarjeta o compra</summary>
       <form onSubmit={(e) => create(e, true)} className="my-4 flex flex-wrap items-end gap-3"><label className="min-w-0 flex-1">Nombre de tarjeta o cuenta<input maxLength={100} className={field} value={cardName} onChange={(e) => setCardName(e.target.value)} placeholder="Solo un nombre, sin número de tarjeta" required /></label><button disabled={saving} className={button}>Crear tarjeta</button></form>
