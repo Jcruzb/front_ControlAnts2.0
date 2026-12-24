@@ -12,7 +12,7 @@ it("shows unknown debt instead of zero when initial loading fails", async () => 
   api.get.mockRejectedValue(new Error("offline"));
   render(<Financing />);
   await screen.findByText("Financiaciones no disponibles");
-  expect(screen.queryByText(/Deuda pendiente:/)).toBeNull();
+  expect(screen.queryByText(/Pendiente de estas compras:/)).toBeNull();
   expect(screen.queryByText("No hay compras financiadas.")).toBeNull();
 });
 it("discards financial responses from the previous family", async () => {
@@ -26,5 +26,5 @@ it("discards financial responses from the previous family", async () => {
   await screen.findByText("No hay compras financiadas.");
   resolveOld([{ id: 7, name: "Private old purchase", outstanding_amount: "900", total_amount: "900", paid_amount: "0", installments: [] }]);
   await waitFor(() => expect(screen.queryByText("Private old purchase")).toBeNull());
-  expect(screen.getByText("Deuda pendiente: 0.00 €")).toBeTruthy();
+  expect(screen.getByText("Pendiente de estas compras: 0.00 €")).toBeTruthy();
 });

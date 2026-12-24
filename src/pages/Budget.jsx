@@ -2024,6 +2024,10 @@ export default function Budget() {
                       ? "Gasto fijo"
                       : "Partida planificada",
                 },
+                ...(budgetDetailState.item.debt_id ? [{
+                  label: "Deuda vinculada",
+                  value: <Link to={`/financing#debt-${budgetDetailState.item.debt_id}`}>Ver saldo y movimientos</Link>,
+                }] : []),
                 {
                   label: "Pagado",
                   value: formatMoney(getPaidAmount(budgetDetailState.item)),
