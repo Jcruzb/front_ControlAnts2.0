@@ -1,22 +1,27 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { suggestCategory } from "../services/categorySuggestion";
 import { useNavigate } from "react-router-dom";
 import api, { getApiErrorMessage } from "../services/api";
 import { getCategories } from "../services/categories";
 import { getFamilyMembers } from "../services/familyMembers";
 import { getTodayLocalDate } from "../utils/date";
+import { useBudgetMonth } from "../hooks/useBudgetMonth";
+import { defaultDateIn } from "../utils/period";
 import AddCategoryModal from "../components/AddCategoryModal";
 import PayerSelect from "../components/PayerSelect";
 import { parseAmount } from "../utils/amounts";
 
 const AddExpense = () => {
   const navigate = useNavigate();
+  const { periodWindow, setMonth, setYear } = useBudgetMonth();
+  const submitting = useRef(false);
 
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [payer, setPayer] = useState("");
-  const [date, setDate] = useState(getTodayLocalDate);
+  const [chosenDate, setChosenDate] = useState(null);
+  const date = chosenDate ?? defaultDateIn(periodWindow, getTodayLocalDate());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -63,6 +68,7 @@ const AddExpense = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting.current) return;
     setError(null);
 
     const parsedAmount = parseAmount(amount);
@@ -76,6 +82,12 @@ const AddExpense = () => {
       return;
     }
 
+    if (!date) {
+      setError("La fecha es obligatoria");
+      return;
+    }
+
+    submitting.current = true;
     try {
       setLoading(true);
 
@@ -89,13 +101,20 @@ const AddExpense = () => {
         payload.payer = Number(payer);
       }
 
-      await api.post("/expenses/", payload);
-
+      const saved = await api.post("/expenses/", payload);
+      // El backend determina la etiqueta del periodo por la fecha real del gasto.
+      // Si se apuntó en otro periodo, mostrar el registro en su lista al volver.
+      const period = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(saved?.period || "");
+      if (period) {
+        setYear(Number(period[1]));
+        setMonth(Number(period[2]));
+      }
       navigate("/expenses");
     } catch (err) {
       console.error(err);
       setError(getApiErrorMessage(err, "No se pudo guardar el gasto"));
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
@@ -117,10 +136,11 @@ const AddExpense = () => {
         className="space-y-6 rounded-[36px] border border-white/8 bg-white/[0.04] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.24)] backdrop-blur-sm sm:p-8"
       >
         <div className="space-y-2">
-          <span className="text-sm text-slate-400">Importe</span>
+          <label htmlFor="new-expense-amount" className="text-sm text-slate-400">Importe</label>
           <div className="relative">
             <input
               type="text"
+              id="new-expense-amount"
               inputMode="decimal"
               placeholder="0,00"
               value={amount}
@@ -135,6 +155,7 @@ const AddExpense = () => {
         <div>
           <input
             type="text"
+            aria-label="Descripción"
             placeholder="¿En qué fue el gasto? (Supermercado, Netflix…) "
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -149,7 +170,7 @@ const AddExpense = () => {
         </div>
 
         <div className="space-y-1">
-          <span className="text-sm text-slate-400">Categoría</span>
+          <label htmlFor="new-expense-category" className="text-sm text-slate-400">Categoría</label>
 
           {loadingCategories ? (
             <p className="text-sm text-slate-500">Cargando categorías…</p>
@@ -189,6 +210,7 @@ const AddExpense = () => {
             </button>
           ) : (
             <select
+              id="new-expense-category"
               value={category}
               onChange={(e) => {
                 if (e.target.value === "__new__") {
@@ -226,11 +248,13 @@ const AddExpense = () => {
         </div>
 
         <div className="space-y-1">
-          <span className="text-sm text-slate-400">Fecha</span>
+          <label htmlFor="new-expense-date" className="text-sm text-slate-400">Fecha</label>
           <input
             type="date"
+            id="new-expense-date"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            required
+            onChange={(e) => setChosenDate(e.target.value)}
             className="w-full rounded-[24px] border border-white/10 bg-white/[0.04] px-4 py-3 text-white outline-none transition focus:border-blue-400/50"
           />
         </div>
@@ -254,7 +278,8 @@ const AddExpense = () => {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="w-full text-sm text-slate-400 transition hover:text-slate-200"
+            disabled={loading}
+            className="w-full text-sm text-slate-400 transition hover:text-slate-200 disabled:opacity-50"
           >
             Cancelar
           </button>

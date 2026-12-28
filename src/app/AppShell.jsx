@@ -81,6 +81,10 @@ export default function AppShell({ title, caption, action, finance = false, chil
   const inMoney = moneyChips.some(([, url]) => isOn(url));
   // En el Resumen ya hay un «+ Gasto» en la cifra principal: no se repite arriba.
   const onSummary = location.pathname === "/household" && section === "dinero";
+  const canAddExpense = inMoney && !onSummary && location.pathname !== "/expenses/new";
+  // El Dashboard ya muestra su propia acción de escritorio. Las demás vistas de
+  // Dinero necesitan un acceso visible en la barra lateral (la cabecera solo existe en móvil).
+  const addExpenseInRail = canAddExpense && location.pathname !== "/dashboard";
   const inMore = !inMoney && !TABS.some(([, url]) => isOn(url));
   // En la barra, el nombre de pila si lo hay (cabe siempre); si no, el nombre disponible.
   const userName = user?.first_name?.trim() || getPersonName(user) || "Mi cuenta";
@@ -118,6 +122,11 @@ export default function AppShell({ title, caption, action, finance = false, chil
         <Brand />
         <nav aria-label="Hogar">{HOME_NAV.map(item)}</nav>
         <div className="group-title">Dinero</div>
+        {addExpenseInRail && (
+          <Link className="btn" to="/expenses/new">
+            + Añadir gasto
+          </Link>
+        )}
         <nav aria-label="Dinero">{MONEY_NAV.map(item)}</nav>
         <nav className="nav-minor" aria-label="Más de dinero">
           {MONEY_EXTRA.map(item)}
@@ -145,7 +154,7 @@ export default function AppShell({ title, caption, action, finance = false, chil
         <header className="hui topbar">
           <div className="topbar-row">
             <Brand />
-            {inMoney && !onSummary && (
+            {canAddExpense && (
               <Link className="link" to="/expenses/new">
                 + Gasto
               </Link>
